@@ -31,6 +31,7 @@ export type Permission =
   | "announcements.publish"
   | "maintenance.manage"
   | "schools.codes"
+  | "schools.manage"
   | "settings.read"
   | "analytics.view"
   | "audit.read"
@@ -44,7 +45,6 @@ const GLOBAL_READ: Permission[] = [
   "reports.read",
   "settings.read",
   "analytics.view",
-  "audit.read",
 ];
 
 const MODERATOR: Permission[] = [
@@ -71,11 +71,17 @@ const ADMIN: Permission[] = [
   "appeals.decide",
   "announcements.publish",
   "schools.codes",
+  // The activity log spans every school, and Postgres only lets global staff read
+  // it (cc_private.global_staff). The policy mirrors that: an admin or above.
+  "audit.read",
   "dm.read",
 ];
 
 const SUPER_ADMIN: Permission[] = [
   ...ADMIN,
+  // Provisioning and archiving a school is a super-admin act in the database
+  // (chapchap_admin_school_upsert/school_archive), unlike rotating a join code.
+  "schools.manage",
   "maintenance.manage",
   "staff.manage",
 ];

@@ -15,9 +15,9 @@ psql -X -c 'select current_database(),current_user,inet_server_addr(),version()'
 
 ```sh
 set -euo pipefail
-apply()  { for f in db/proposed/018_*.sql db/proposed/019_*.sql db/proposed/020_*.sql db/proposed/021_*.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done; }
-revert() { for f in db/rollback/021_*.sql db/rollback/020_*.sql db/rollback/019_*.sql db/rollback/018_*.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done; }
-test()   { for f in db/tests/018_*.sql db/tests/019_*.sql db/tests/020_*.sql db/tests/021_*.sql; do tap=$(mktemp); psql -XqAt -v ON_ERROR_STOP=1 -f "$f" > "$tap"; prove -e cat "$tap"; rm -f "$tap"; done; }
+apply()  { for f in db/proposed/018_*.sql db/proposed/019_*.sql db/proposed/020_*.sql db/proposed/021_*.sql db/proposed/022_*.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done; }
+revert() { for f in db/rollback/022_*.sql db/rollback/021_*.sql db/rollback/020_*.sql db/rollback/019_*.sql db/rollback/018_*.sql; do psql -X -v ON_ERROR_STOP=1 -f "$f"; done; }
+test()   { for f in db/tests/018_*.sql db/tests/019_*.sql db/tests/020_*.sql db/tests/021_*.sql db/tests/022_*.sql; do tap=$(mktemp); psql -XqAt -v ON_ERROR_STOP=1 -f "$f" > "$tap"; prove -e cat "$tap"; rm -f "$tap"; done; }
 apply
 test
 revert
@@ -25,7 +25,7 @@ apply
 test
 ```
 
-Tests insert synthetic identities and roll back, including temporary pgTAP grants. The tests assume a clean baseline. Require **92/92, 8/8, 101/101 and 6/6, twice**. `019` is a separate, additive migration on top of an unmodified `018`; apply it after `018` and roll it back before `018`. Do not substitute privileged role success for real API testing. Rollback is for unused installations only: it refuses to erase audit or appeal history, restores 017 permissions (including the old broad preferences grant), and deliberately does **not** restore the compromised universal code. After bootstrap or real activity, preserve evidence and use a reviewed forward fix. Remove any added gateway dependencies before unused rollback.
+Tests insert synthetic identities and roll back, including temporary pgTAP grants. The tests assume a clean baseline. Require **92/92, 8/8, 101/101, 6/6 and 106/106, twice**. `019` is a separate, additive migration on top of an unmodified `018`; apply it after `018` and roll it back before `018`. Do not substitute privileged role success for real API testing. Rollback is for unused installations only: it refuses to erase audit or appeal history, restores 017 permissions (including the old broad preferences grant), and deliberately does **not** restore the compromised universal code. After bootstrap or real activity, preserve evidence and use a reviewed forward fix. Remove any added gateway dependencies before unused rollback.
 
 ## Staging integration gates
 
@@ -71,10 +71,32 @@ with a student token and stores only its **outcome** as an `enforcement.probe` a
 Both migrations live in `db/proposed` and are reversible from `db/rollback`. Their Rollback scripts
 drop only what they created and refuse to run once there is audit history they would orphan.
 
+## 022 — platform surfaces
+
+Applied after 021. `022` adds the console's remaining surfaces: schools and join
+codes, announcements (with `title`/`kind`), a versioned `chapchap_guidelines`
+table, staff access, platform settings and maintenance, an analytics snapshot and
+the activity-log viewer. Three things deserve attention on staging:
+
+- **It replaces one 018 signature.** `chapchap_admin_announcement(uuid,text,text,uuid)`
+  is dropped and recreated with `(…, p_title text default '', p_kind text default 'notice')`.
+  A trailing default would otherwise create a second overload and make a
+  four-argument call ambiguous (`42725`). The rollback restores the 018 version.
+- **The audit log becomes a hash chain.** `prev_hash`/`row_hash` plus a `chain`
+  trigger that takes `pg_advisory_xact_lock('chapchap_audit_chain')`; writers are
+  therefore serialised. Verify the chain after the first week of staging traffic
+  (the recomputation assertion is in `db/tests/022_platform_surfaces.sql`).
+- **Mobile read surface.** `chapchap_announcements` is re-granted column-by-column
+  and `chapchap_guidelines` is granted `version,body,created_at` with a policy
+  `using (published)`. The school-open check goes through
+  `cc_private.school_open(uuid)` because the mobile role has no grant on
+  `chapchap_schools`. Ship the mobile change in `MOBILE_CHANGES.md` first.
+
 ## Recorded local evidence
 
-[Raw pgTAP output](docs/evidence/018_command_centre.tap) — PostgreSQL 17.12, pgTAP 1.3.4, isolated Unix socket, migrations 001–017 then 018. A minimal local stand-in provided `auth.users(id,raw_user_meta_data)`, role identities and `auth.uid()`/`auth.jwt()` from transaction claims, not signing keys or network Auth. Also exercised broad default grants on newly created public objects. Repeated rollback/reapply/test cycles produced identical TAP; `018`–`021` together run 207 assertions
-(92 + 8 + 101 + 6). The end-to-end ban flow is `docs/evidence/020_ban_enforcement.txt` (produced by
-`scripts/ban-evidence.py`), and the module-level HTTP transcript is
-`docs/evidence/020_moderation_http.txt`. `prove -e cat docs/evidence/018_command_centre.tap` validates a
+[Raw pgTAP output](docs/evidence/018_command_centre.tap) — PostgreSQL 17.12, pgTAP 1.3.4, isolated Unix socket, migrations 001–017 then 018. A minimal local stand-in provided `auth.users(id,raw_user_meta_data)`, role identities and `auth.uid()`/`auth.jwt()` from transaction claims, not signing keys or network Auth. Also exercised broad default grants on newly created public objects. Repeated rollback/reapply/test cycles produced identical TAP; `018`–`022` together run 313 assertions
+(92 + 8 + 101 + 6 + 106). The end-to-end ban flow is `docs/evidence/020_ban_enforcement.txt` (produced by
+`scripts/ban-evidence.py`), and the module-level HTTP transcripts are
+`docs/evidence/020_moderation_http.txt` and `docs/evidence/022_platform_http.txt`. The Phase 5 hardening run is
+`docs/evidence/022_attack_report.txt` (64/64 attempts blocked), reproduced with `python3 scripts/attack-probe.py`. `prove -e cat docs/evidence/018_command_centre.tap` validates a
 saved transcript only; the steps above run the actual suite. No hosted Supabase, PostgREST, Realtime or device verification is implied.

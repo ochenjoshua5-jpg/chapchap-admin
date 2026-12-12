@@ -5,14 +5,17 @@ No hosted Supabase project, production database or production deployment was tou
 
 | File | What it proves | How to reproduce |
 |---|---|---|
-| `003_unit_tests.txt` | 31 unit tests (role matrix, MFA claim checks, session states, guarded-action wrapper) and a clean `tsc --noEmit` | `npm test && npm run typecheck` |
+| `003_unit_tests.txt` | 38 unit tests (role matrix incl. the 022 capabilities, MFA claim checks, session states, guarded-action wrapper, export rate limiter) and a clean `tsc --noEmit` | `npm test && npm run typecheck` |
 | `003_shell_http.txt` | Real HTTP responses of the running app: non-staff → `/login?error=not_staff`, staff without TOTP → `/mfa`, admin/mod/super-admin render or 404 by permission | `CC_DEV_FIXTURES=1 npm run dev` then `npm run verify:shell` (see caveat in the file) |
 | `003_build_security.txt` | Production build + credential audit: no gateway password, service-role material, privileged env name or admin RPC in the client bundle | `npm run build && npm run verify:build` |
 | `018_command_centre.tap` | 92 pgTAP assertions for migration 018 (RLS, audited RPCs, banned/hidden enforcement, audit integrity) | see `APPLY.md` / below |
 | `019_staff_identity.tap` | 8 pgTAP assertions for `chapchap_admin_whoami` (gateway-only, MFA-gated, scope returned) | same |
 | `020_moderation_modules.tap` | 101 pgTAP assertions for migration 020: anon/authenticated denied on all 17 RPCs, moderator vs admin powers (ban, delete, feature, warning removal are admin-only), suspension length rule, blocked = read-yes/write-no, cursor paging, media hide, report assignment, oversight reads, audit immutability | same |
 | `021_enforcement_probe.tap` | 6 pgTAP assertions for migration 021: the probe recorder is gateway-only, scoped to the moderator's schools, rejects empty results, and stores the outcome as an `enforcement.probe` audit row | same |
+| `022_platform_surfaces.tap` | 106 pgTAP assertions for migration 022: the 15-RPC inventory is gateway-only (anon, student JWT, forwarded student and missing identity all refused), schools/codes/announcements/guidelines/settings/staff/audit/analytics behaviour, every guardrail (last super admin, moderator scope, reason required, expiry bounds, 50 000-row export cap), the sha256 audit chain, analytics equal to raw counts, and the **mobile read contract** (named columns only, published rows only, archived school hidden) | same |
 | `020_ban_enforcement.txt` | **Acceptance flow, automated:** a student session writes and reads normally; an admin bans them through `chapchap_admin_profile`; the *same* session then reads 0 profiles, its insert is refused by `cc_insert`, and its posts are invisible. A moderator's ban attempt is refused. | `python3 scripts/ban-evidence.py` (needs a disposable DB) |
+| `022_platform_http.txt` | The Phase 5 platform surfaces over real HTTP: every page by role (404 where the capability is missing, 307 without a session), read models through the gateway role, refused commands (privilege, scope, input, reason), applied commands with one audit row each, the audit facets and hash column, the CSV export with its three gates and formula-injection guard, and the same data rendered in the HTML | see the header of the file |
+| `022_attack_report.txt` | 64 hostile attempts against the running app: session forging, privilege escalation, scope escapes, malformed input, audit tampering (cross-origin, wrong verb, CSV injection, export flooding), missing security headers, and SQL injection through every text field that reaches a function. **64/64 blocked.** | `BASE_URL=http://127.0.0.1:3100 python3 scripts/attack-probe.py` |
 | `020_moderation_http.txt` | The Phase 4 modules over real HTTP: pages render for both roles, global-only reads/commands are refused for a moderator, report/post/message/profile commands apply and audit, message oversight refuses to read without a written reason and shows the "access is logged" notice, evidence export works and is refused without a session/role/reason, oversight audit lists the reads, audit log rejects UPDATE/DELETE | see the header of the file |
 
 ## The Playwright acceptance test
@@ -49,6 +52,10 @@ sequence, same roles, same JWT claims, driven over SQL/PostgREST-equivalent call
 - `020_moderation_http.txt` was captured with a temporary harness route that called the **same** server
   code paths the pages and actions use (read models + gateway commands). The harness is deleted from the
   branch; the transcript header says so. It is a transcript of real calls, not a screenshot.
+- `022_platform_http.txt` and `022_attack_report.txt` were produced by the same fixture mechanism, through a temporary
+  `/api/platform-probe` route that called the **exported server actions and read models** the pages use (not a copy of
+  them). The route is deleted from the branch; the transcript header says so. `022_attack_report.txt` is a live script
+  (`scripts/attack-probe.py`) so it can be re-run against any staging deployment.
 - The TAP suites ran on PostgreSQL 17.12 + pgTAP 1.3.4 with a minimal local Auth stand-in
   (`auth.uid()`/`auth.jwt()` from transaction claims), not hosted Supabase Auth, PostgREST or Realtime.
 - No browser engine was available offline, so there are no screenshots. Rendering is verified through
@@ -62,5 +69,6 @@ initdb -D /tmp/ccpg -U postgres -A trust --locale=C -E UTF8
 postgres -D /tmp/ccpg -k /tmp/ccpg -h ''
 ```
 
+`018`–`022` together run **313 assertions** (92 + 8 + 101 + 6 + 106), twice, across a rollback/reapply cycle.
 `scripts/db-test.py` performs the same cycle (rollback → apply → run tests) against any
 **disposable** database, refusing names that do not look disposable and requiring `CC_ALLOW_DDL=1`.

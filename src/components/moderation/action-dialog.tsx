@@ -96,7 +96,7 @@ export function ActionDialog({
                 {Object.entries(extra ?? {}).map(([name, value]) => (
                   <input key={name} type="hidden" name={name} value={value} />
                 ))}
-                {fields.some((f) => f.name === "until") && (
+                {fields.some((f) => f.type === "datetime-local") && (
                   <input type="hidden" name="offset" value={String(new Date().getTimezoneOffset())} />
                 )}
                 {fields.map((field) =>
@@ -105,7 +105,9 @@ export function ActionDialog({
                   ) : (
                     <div key={field.name} className="space-y-1">
                       <Label htmlFor={field.name}>{field.label}</Label>
-                      {field.type === "textarea" ? (
+                      {field.type === "datetime-local" ? (
+                        <Input id={field.name} name={field.name} type="datetime-local" defaultValue={field.defaultValue} required={field.required ?? true} />
+                      ) : field.type === "textarea" ? (
                         <Textarea id={field.name} name={field.name} defaultValue={field.defaultValue} required={field.required ?? true} placeholder={field.placeholder} maxLength={2000} />
                       ) : (
                         <Input id={field.name} name={field.name} type={field.type ?? "text"} defaultValue={field.defaultValue} required={field.required ?? true} placeholder={field.placeholder} />

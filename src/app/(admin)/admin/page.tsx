@@ -67,9 +67,9 @@ export default async function DashboardPage() {
 
         <div className="grid gap-4 md:grid-cols-3">
           {[
-            ["Database", "RLS, moderation state and audited RPCs are implemented in the proposed migrations (018–019).", "Awaiting staging apply"],
-            ["This shell", "Sign-in, TOTP enforcement, role/scope resolution, typed gateway calls and the responsive sidebar are live.", "Foundation ready"],
-            ["Next modules", "Users, posts, reports, appeals, announcements, maintenance, codes, analytics and audit log.", "Later phases"],
+            ["Database", "RLS, moderation state and audited RPCs are implemented in the proposed migrations (018–022).", "Awaiting staging apply"],
+            ["Moderation", "Users, posts, media, reports, appeals and audited message oversight with a reason gate.", "Implemented"],
+            ["Platform", "Schools and join codes, announcements, versioned guidelines, staff access, settings, analytics and the hash-chained audit log.", "Implemented"],
           ].map(([title, body, status]) => (
             <Card key={title}>
               <CardHeader>

@@ -51,6 +51,21 @@ export const GATEWAY_FUNCTIONS = [
   "chapchap_admin_oversight_audit",
   // 021: recorded enforcement check
   "chapchap_admin_audit_probe",
+  // 022: platform surfaces
+  "chapchap_admin_schools_list",
+  "chapchap_admin_school_upsert",
+  "chapchap_admin_school_archive",
+  "chapchap_admin_announcements",
+  "chapchap_admin_guidelines",
+  "chapchap_admin_guideline_publish",
+  "chapchap_admin_settings",
+  "chapchap_admin_settings_update",
+  "chapchap_admin_staff_list",
+  "chapchap_admin_staff_set",
+  "chapchap_admin_audit",
+  "chapchap_admin_audit_facets",
+  "chapchap_admin_audit_export",
+  "chapchap_admin_analytics",
 ] as const;
 
 export type GatewayFunction = (typeof GATEWAY_FUNCTIONS)[number];

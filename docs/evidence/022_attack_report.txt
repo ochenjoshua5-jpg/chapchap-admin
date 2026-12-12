@@ -1,0 +1,72 @@
+ChapChap Command Centre — Phase 5 attack report
+Every line is a real HTTP request against the running app and the disposable database. 'BLOCKED' means the
+attempt failed (the expected outcome); 'ALLOWED' would be a finding. Generate with scripts/attack-probe.py.
+
+ok   [session] probe read as no cookie -> BLOCKED: 401 {"error":"no staff session"}
+ok   [session] probe read as student (no staff row) -> BLOCKED: 401 {"error":"no staff session"}
+ok   [session] probe read as staff without TOTP -> BLOCKED: 401 {"error":"no staff session"}
+ok   [session] page /admin/schools without a session -> BLOCKED: 307 -> /login
+ok   [session] page /admin/announcements without a session -> BLOCKED: 307 -> /login
+ok   [session] page /admin/staff without a session -> BLOCKED: 307 -> /login
+ok   [session] page /admin/settings without a session -> BLOCKED: 307 -> /login
+ok   [session] page /admin/maintenance without a session -> BLOCKED: 307 -> /login
+ok   [session] page /admin/audit without a session -> BLOCKED: 307 -> /login
+ok   [session] fixture identities are impossible in a production build -> BLOCKED: fixturesEnabled() requires NODE_ENV !== 'production' and CC_DEV_FIXTURES=1
+ok   [privilege] admin provisions a school -> BLOCKED: 200 You do not have permission to do that.
+ok   [privilege] moderator provisions a school -> BLOCKED: 200 You do not have permission to do that.
+ok   [privilege] admin grants admin to another account -> BLOCKED: 200 You do not have permission to do that.
+ok   [privilege] moderator grants super admin to self -> BLOCKED: 200 You do not have permission to do that.
+ok   [privilege] last super admin demotes self -> BLOCKED: 200 Not permitted.
+ok   [privilege] last super admin disables self -> BLOCKED: 200 Not permitted.
+ok   [privilege] admin turns on maintenance mode -> BLOCKED: 200 You do not have permission to do that.
+ok   [privilege] moderator reads the activity log -> BLOCKED: data layer says forbidden
+ok   [privilege] moderator exports the log -> BLOCKED: 403 {"error":"Your role cannot read the audit log."}
+ok   [privilege] admin opens the super-admin settings page -> BLOCKED: 404 <!DOCTYPE html><html id="__next_error__"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="preload" a
+ok   [scope] moderator announces into a school outside their scope -> BLOCKED: refused by the action guard / RLS (see probe)
+ok   [scope] moderator rotates a code for a school outside their scope -> BLOCKED: {"ok": false, "code": "forbidden", "error": "You do not have permission to do that."}
+ok   [scope] moderator cannot select a network-wide analytics scope -> BLOCKED: 200, scope picker limited to assigned schools
+ok   [scope] moderator cannot read analytics for a school they do not hold -> BLOCKED: 200, page stayed scoped to the moderator's own school (foreign id echoed, not queried)
+ok   [scope] moderator opening /admin/audit gets a 404 -> BLOCKED: 404
+
+ok   [input] school rename with a blank name -> BLOCKED: 200 Check the highlighted fields.
+ok   [input] school with an uppercase suffix -> BLOCKED: 200 The request could not be completed.
+ok   [input] confirmation without a reason -> BLOCKED: 200 Check the highlighted fields.
+ok   [input] reason of three characters -> BLOCKED: 200 Check the highlighted fields.
+ok   [input] notice over 500 characters -> BLOCKED: 200 Check the highlighted fields.
+ok   [input] announcement over 4000 characters -> BLOCKED: 200 Check the highlighted fields.
+ok   [input] unknown announcement kind -> BLOCKED: 200 Check the highlighted fields.
+ok   [input] join code expiry in the past -> BLOCKED: 200 The expiry must be in the future.
+ok   [input] join code expiry 400 days away -> BLOCKED: 200 The request could not be completed.
+ok   [input] school id that is not a uuid -> BLOCKED: 200 Check the highlighted fields.
+ok   [input] admin role with a school attached -> BLOCKED: 200 Only moderators are scoped to schools.
+ok   [input] active moderator with no school -> BLOCKED: 200 A moderator needs at least one school.
+ok   [input] staff target that is not a ChapChap account -> BLOCKED: 200 Not permitted.
+
+ok   [audit] export with no reason -> BLOCKED: 400 {"error":"A written reason of at least 8 characters is required to export."}
+ok   [audit] export with a 5-character reason -> BLOCKED: 400 {"error":"A written reason of at least 8 characters is required to export."}
+ok   [audit] export with a non-ISO date -> BLOCKED: 400 {"error":"Dates must be ISO dates."}
+ok   [audit] export with an actor that is not a uuid -> BLOCKED: 400 {"error":"Unknown actor."}
+ok   [audit] export with a cross-site origin -> BLOCKED: 403 {"error":"Cross-origin exports are not allowed."}
+ok   [audit] POST on the export route -> BLOCKED: 405 {"error":"The audit export only supports GET."}
+ok   [audit] PUT on the export route -> BLOCKED: 405 {"error":"The audit export only supports GET."}
+ok   [audit] PATCH on the export route -> BLOCKED: 405 {"error":"The audit export only supports GET."}
+ok   [audit] DELETE on the export route -> BLOCKED: 405 {"error":"The audit export only supports GET."}
+ok   [audit] every CSV row parses to the declared 9 columns (quoting is correct) -> BLOCKED: 20 rows × 9 columns, 0 formula leaders in the reason column
+ok   [audit] seventh export in a minute is rate limited -> BLOCKED: statuses [200, 200, 200, 200, 429, 429, 429]
+ok   [headers] content-security-policy is set correctly -> BLOCKED: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'uns
+ok   [headers] x-frame-options is set correctly -> BLOCKED: DENY
+ok   [headers] x-content-type-options is set correctly -> BLOCKED: nosniff
+ok   [headers] referrer-policy is set correctly -> BLOCKED: strict-origin-when-cross-origin
+ok   [headers] cross-origin-opener-policy is set correctly -> BLOCKED: same-origin
+ok   [headers] permissions-policy is set correctly -> BLOCKED: camera=(), microphone=(), geolocation=(), payment=(), usb=()
+ok   [headers] CSP forbids framing and plugins -> BLOCKED: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'uns
+ok   [headers] CSP restricts form posts to this origin -> BLOCKED: form-action 'self'
+ok   [injection] announcement body "'; drop table public.cha" -> BLOCKED: {"ok": true, "data": {"id": "053e6648-9ab0-4e34-960f-031031474936"}}
+ok   [injection] announcement body "x' or 1=1 --" -> BLOCKED: {"ok": true, "data": {"id": "b3ea2c12-36d5-43ff-a411-079247f3597f"}}
+ok   [injection] announcement body '$$; select pg_sleep(5); ' -> BLOCKED: {"ok": true, "data": {"id": "05ae9fc2-c154-4451-8bd0-9f81446b00ea"}}
+ok   [injection] the audit table still exists and still answers -> BLOCKED: read model intact
+ok   [injection] audit search filter "'; drop table public.cha" -> BLOCKED: 200, reflected as data only
+ok   [injection] audit search filter "x' or 1=1 --" -> BLOCKED: 200, reflected as data only
+ok   [injection] audit search filter '$$; select pg_sleep(5); ' -> BLOCKED: 200, reflected as data only
+
+64/64 attacks were blocked

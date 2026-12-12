@@ -1,15 +1,17 @@
-# Production build credential audit (regenerated 2026-12-12T16:35:15Z)
+# Production build credential audit (regenerated 2026-12-12T19:09:01Z)
+$ npm run build && npm run verify:build
+
 
 > chapchap-command-centre@0.1.0 verify:build
 > node scripts/verify-build.mjs
 
 Production build credential audit (.next/)
 
-ok   [client bundle] 27 files contain no gateway password (0)
+ok   [client bundle] 30 files contain no gateway password (0)
 ok   [client bundle] no service-role/secret key material (none)
 ok   [client bundle] no privileged env var names (none)
 ok   [client bundle] no admin RPC names (none)
-ok   [server bundle] 364 files contain no gateway password (0)
+ok   [server bundle] 480 files contain no gateway password (0)
 ok   [server bundle] no service-role/secret key material (none)
 ok   [source] no NEXT_PUBLIC_* variable can hold a privileged secret (none)
 ok   [source] no code path builds a service-role client (none)

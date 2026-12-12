@@ -40,7 +40,8 @@ create temp table calls as select proname,format('select public.%I(%s)',proname,
     'chapchap_admin_post','chapchap_admin_profile','chapchap_admin_school_code')
   and proname||'('||oid::regprocedure::text||')' in (
     'chapchap_admin_access(chapchap_admin_access(uuid,text,boolean,uuid[],text))',
-    'chapchap_admin_announcement(chapchap_admin_announcement(uuid,text,text,uuid))',
+    -- 022 replaces this signature with a 6-argument version (title/kind).
+    'chapchap_admin_announcement(chapchap_admin_announcement(uuid,text,text,uuid,text,text))',
     'chapchap_admin_case(chapchap_admin_case(uuid,text,text,text,text))',
     'chapchap_admin_dm(chapchap_admin_dm(uuid,text,bigint))',
     'chapchap_admin_maintenance(chapchap_admin_maintenance(boolean,text,text))',

@@ -39,7 +39,7 @@ export type NavGroup = { title: string; items: NavItem[] };
 export const NAV: NavGroup[] = [
   {
     title: "Overview",
-    items: [{ href: "/admin", label: "Dashboard", permission: "dashboard.view", icon: LayoutDashboard, planned: true, description: "Live platform health" }],
+    items: [{ href: "/admin", label: "Dashboard", permission: "dashboard.view", icon: LayoutDashboard, description: "Live platform health" }],
   },
   {
     title: "Community",
@@ -55,25 +55,25 @@ export const NAV: NavGroup[] = [
     title: "People & access",
     items: [
       { href: "/admin/users", label: "Users", permission: "users.read", icon: Users, description: "Warnings, suspensions, bans" },
-      { href: "/admin/schools", label: "Schools & codes", permission: "settings.read", icon: Building2, planned: true, description: "Networks, schools, join codes" },
-      { href: "/admin/staff", label: "Staff & permissions", permission: "staff.manage", icon: ShieldCheck, planned: true, description: "Roles and school scope" },
+      { href: "/admin/schools", label: "Schools & codes", permission: "settings.read", icon: Building2, description: "Networks, schools, join codes" },
+      { href: "/admin/staff", label: "Staff & permissions", permission: "staff.manage", icon: ShieldCheck, description: "Roles and school scope" },
     ],
   },
   {
     title: "Platform",
     items: [
-      { href: "/admin/announcements", label: "Announcements", permission: "announcements.publish", icon: Megaphone, planned: true, description: "Trusted platform notices" },
-      { href: "/admin/maintenance", label: "Maintenance", permission: "maintenance.manage", icon: Wrench, planned: true, description: "Read-only mode with notice" },
-      { href: "/admin/settings", label: "Settings", permission: "settings.read", icon: Settings2, planned: true, description: "Platform configuration" },
-      { href: "/admin/analytics", label: "Analytics", permission: "analytics.view", icon: Activity, planned: true, description: "Genuine engagement, from source" },
-      { href: "/admin/audit", label: "Audit log", permission: "audit.read", icon: ScrollText, planned: true, description: "Append-only record of actions" },
+      { href: "/admin/announcements", label: "Announcements", permission: "announcements.publish", icon: Megaphone, description: "Trusted platform notices" },
+      { href: "/admin/maintenance", label: "Maintenance", permission: "maintenance.manage", icon: Wrench, description: "Read-only mode with notice" },
+      { href: "/admin/settings", label: "Settings", permission: "maintenance.manage", icon: Settings2, description: "Platform configuration" },
+      { href: "/admin/analytics", label: "Analytics", permission: "analytics.view", icon: Activity, description: "Genuine engagement, from source" },
+      { href: "/admin/audit", label: "Audit log", permission: "audit.read", icon: ScrollText, description: "Append-only record of actions" },
     ],
   },
   {
     title: "Reference",
     items: [
-      { href: "/admin/guidelines", label: "Community guidelines", permission: "dashboard.view", icon: BadgeCheck, planned: true, description: "Published rules" },
-      { href: "/admin/access", label: "Access review", permission: "schools.codes", icon: KeyRound, planned: true, description: "Who can do what, where" },
+      { href: "/admin/guidelines", label: "Community guidelines", permission: "announcements.publish", icon: BadgeCheck, description: "Published rules, versioned" },
+      { href: "/admin/access", label: "Access review", permission: "dashboard.view", icon: KeyRound, description: "Who can do what, where" },
     ],
   },
 ];

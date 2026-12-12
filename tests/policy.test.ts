@@ -61,3 +61,31 @@ describe("identity parsing", () => {
     expect(parseIdentity({ role: "moderator", schools: ["a", 3, null, "b"] })).toMatchObject({ role: "moderator", schools: ["a", "b"] });
   });
 });
+
+describe("platform surfaces (022)", () => {
+  it("keeps provisioning and maintenance for super admins", () => {
+    for (const role of ["admin", "moderator"] as StaffRole[]) {
+      expect(can(role, "schools.manage")).toBe(false);
+      expect(can(role, "maintenance.manage")).toBe(false);
+      expect(can(role, "staff.manage")).toBe(false);
+    }
+    expect(can("super_admin", "schools.manage")).toBe(true);
+  });
+
+  it("lets admins rotate codes, announce and read the log, but moderators only announce never", () => {
+    expect(can("admin", "schools.codes")).toBe(true);
+    expect(can("admin", "announcements.publish")).toBe(true);
+    expect(can("admin", "audit.read")).toBe(true);
+    expect(can("moderator", "announcements.publish")).toBe(false);
+    expect(can("moderator", "schools.codes")).toBe(false);
+    // The activity log spans every school; Postgres only admits global staff.
+    expect(can("moderator", "audit.read")).toBe(false);
+  });
+
+  it("gives every staff role analytics, scoped rather than denied", () => {
+    for (const role of ["moderator", "admin", "super_admin"] as StaffRole[]) {
+      expect(can(role, "analytics.view")).toBe(true);
+      expect(can(role, "settings.read")).toBe(true);
+    }
+  });
+});

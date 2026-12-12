@@ -1,4 +1,8 @@
-# 3 unit tests + typecheck (regenerated 2026-12-12T16:35:10Z)
+# 5 unit-test files + typecheck (regenerated 2026-12-12T19:09:01Z)
+$ npm run typecheck && npm test
+
+tsc --noEmit: clean
+
 (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
@@ -8,19 +12,17 @@ Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 stderr | tests/guard.test.ts > guardedAction > does not leak internal errors to the client
 [action] unhandled Error
 
- ✓ tests/guard.test.ts (11 tests) 33ms
- ✓ tests/policy.test.ts (8 tests) 8ms
- ✓ tests/claims.test.ts (7 tests) 11ms
- ✓ tests/session.test.ts (5 tests) 5ms
+ ✓ tests/guard.test.ts (11 tests) 36ms
+ ✓ tests/policy.test.ts (11 tests) 8ms
+ ✓ tests/claims.test.ts (7 tests) 7ms
+ ✓ tests/session.test.ts (5 tests) 6ms
+ ✓ tests/rate-limit.test.ts (4 tests) 5ms
 
- Test Files  4 passed (4)
-      Tests  31 passed (31)
-   Start at  16:35:10
-   Duration  787ms (import 66%, tests 17%, transform 10%, worker 6%)
+ Test Files  5 passed (5)
+      Tests  38 passed (38)
+   Start at  19:09:04
+   Duration  939ms (import 66%, tests 18%, transform 9%, worker 6%)
 
-    Isolate  4 workers spawned · ~105ms startup each (spawn + environment, per file)
-             at least ~315ms faster with isolate: false — reuses workers across files instead of one per file
+    Isolate  5 workers spawned · ~105ms startup each (spawn + environment, per file)
+             at least ~419ms faster with isolate: false — reuses workers across files instead of one per file
 
-
-$ npx tsc --noEmit
-clean (no output)
