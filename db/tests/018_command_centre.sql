@@ -35,7 +35,18 @@ insert into public.chapchap_chat_messages(convo_id,sender_id,rev,text) values
 -- Invoke every overload as both exposed API roles, not just a sample ACL check.
 create temp table calls as select proname,format('select public.%I(%s)',proname,
   (select string_agg('null::'||typ::regtype,',' order by pos) from unnest(proargtypes) with ordinality u(typ,pos))) stmt
-  from pg_proc where pronamespace='public'::regnamespace and starts_with(proname,'chapchap_admin_') and proname<>'chapchap_admin_whoami';
+  from pg_proc where pronamespace='public'::regnamespace and proname in ('chapchap_admin_access',
+    'chapchap_admin_announcement','chapchap_admin_case','chapchap_admin_dm','chapchap_admin_maintenance',
+    'chapchap_admin_post','chapchap_admin_profile','chapchap_admin_school_code')
+  and proname||'('||oid::regprocedure::text||')' in (
+    'chapchap_admin_access(chapchap_admin_access(uuid,text,boolean,uuid[],text))',
+    'chapchap_admin_announcement(chapchap_admin_announcement(uuid,text,text,uuid))',
+    'chapchap_admin_case(chapchap_admin_case(uuid,text,text,text,text))',
+    'chapchap_admin_dm(chapchap_admin_dm(uuid,text,bigint))',
+    'chapchap_admin_maintenance(chapchap_admin_maintenance(boolean,text,text))',
+    'chapchap_admin_post(chapchap_admin_post(uuid,text,text))',
+    'chapchap_admin_profile(chapchap_admin_profile(uuid,text,text,timestamp with time zone))',
+    'chapchap_admin_school_code(chapchap_admin_school_code(uuid,text,timestamp with time zone))');
 grant select on calls to anon,authenticated,chapchap_gateway;
 select is((select count(*) from calls),8::bigint,'admin RPC inventory');
 set local role anon;

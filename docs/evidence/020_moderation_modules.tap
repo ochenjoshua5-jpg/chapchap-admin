@@ -1,0 +1,102 @@
+1..101
+ok 1 - new RPC inventory
+ok 2 - anon denied: chapchap_admin_blobs
+ok 3 - anon denied: chapchap_admin_conversation
+ok 4 - anon denied: chapchap_admin_conversation_participants
+ok 5 - anon denied: chapchap_admin_conversations
+ok 6 - anon denied: chapchap_admin_dm_export
+ok 7 - anon denied: chapchap_admin_media
+ok 8 - anon denied: chapchap_admin_message
+ok 9 - anon denied: chapchap_admin_oversight_audit
+ok 10 - anon denied: chapchap_admin_post
+ok 11 - anon denied: chapchap_admin_post_detail
+ok 12 - anon denied: chapchap_admin_posts
+ok 13 - anon denied: chapchap_admin_profile_edit
+ok 14 - anon denied: chapchap_admin_report
+ok 15 - anon denied: chapchap_admin_report_assign
+ok 16 - anon denied: chapchap_admin_reports
+ok 17 - anon denied: chapchap_admin_user
+ok 18 - anon denied: chapchap_admin_users
+ok 19 - student denied: chapchap_admin_blobs
+ok 20 - student denied: chapchap_admin_conversation
+ok 21 - student denied: chapchap_admin_conversation_participants
+ok 22 - student denied: chapchap_admin_conversations
+ok 23 - student denied: chapchap_admin_dm_export
+ok 24 - student denied: chapchap_admin_media
+ok 25 - student denied: chapchap_admin_message
+ok 26 - student denied: chapchap_admin_oversight_audit
+ok 27 - student denied: chapchap_admin_post
+ok 28 - student denied: chapchap_admin_post_detail
+ok 29 - student denied: chapchap_admin_posts
+ok 30 - student denied: chapchap_admin_profile_edit
+ok 31 - student denied: chapchap_admin_report
+ok 32 - student denied: chapchap_admin_report_assign
+ok 33 - student denied: chapchap_admin_reports
+ok 34 - student denied: chapchap_admin_user
+ok 35 - student denied: chapchap_admin_users
+ok 36 - moderator user list is limited to the assigned school
+ok 37 - search cannot reveal another school
+ok 38 - moderator cannot open a cross-school user
+ok 39 - moderator reads own-school user detail
+ok 40 - user detail includes recent posts
+ok 41 - user detail includes reports both ways
+ok 42 - page size honoured
+ok 43 - cursor returned when more pages exist
+ok 44 - cursor walks to the next page
+ok 45 - state filter works
+ok 46 - empty display name rejected
+ok 47 - moderator edits display name in scope
+ok 48 - moderator blocks a student in scope
+ok 49 - moderator cannot block outside the assigned school
+ok 50 - moderator warns a student in scope
+ok 51 - only an admin may clear a warning
+ok 52 - only an admin may ban
+ok 53 - moderator suspends for less than a day
+ok 54 - a suspension longer than 24h needs an admin
+ok 55 - a suspension needs a future expiry
+ok 56 - only an admin lifts a suspension
+ok 57 - profile edit persisted to the mobile projection
+ok 58 - profile edit audited once
+ok 59 - block audited once
+ok 60 - blocked student can still read
+ok 61 - blocked student cannot write
+ok 62 - blocked student cannot use the definer chat path
+ok 63 - moderator sees only in-scope posts
+ok 64 - kind filter isolates comments
+ok 65 - moderator hides a comment in scope
+ok 66 - only an admin may delete a post
+ok 67 - only an admin may feature a post
+ok 68 - moderator unhides a comment
+ok 69 - reported filter works
+ok 70 - moderator cannot inspect a cross-school post
+ok 71 - in-scope post context read
+ok 72 - media inventory is global-only
+ok 73 - media visible in network before moderation
+ok 74 - admin sees all media
+ok 75 - admin hides a blob
+ok 76 - media hide audited once
+ok 77 - hidden media disappears for the mobile app
+ok 78 - blob from another school is not visible to this student
+ok 79 - moderator sees only single-school reports
+ok 80 - report context includes the thread
+ok 81 - mixed-school report hidden from moderator
+ok 82 - moderator assigns an in-scope report
+ok 83 - non-staff assignee rejected
+ok 84 - assignment moves the report under review
+ok 85 - assignment audited once
+ok 86 - moderator cannot list conversations
+ok 87 - admin lists conversations
+ok 88 - blank oversight reason rejected
+ok 89 - export returns a manifest
+ok 90 - admin hides a message
+ok 91 - message hide audited once
+ok 92 - audit names the conversation
+ok 93 - export audited as its own action
+ok 94 - export is not double-logged as a read
+ok 95 - rejected metadata read is not audited
+ok 96 - oversight audit lists exactly the private-data actions so far
+ok 97 - reading the audit is itself audited
+ok 98 - moderator-hidden message disappears for participants
+ok 99 - other messages remain
+ok 100 - gateway cannot delete audit rows
+ok 101 - owner delete blocked by the immutability trigger

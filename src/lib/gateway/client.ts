@@ -19,7 +19,9 @@ import { serverEnv } from "@/lib/env";
  *  - no dynamic SQL, no service-role key, no chat tables: only the 8 + 1 RPCs.
  */
 
-const ADMIN_FUNCTIONS = [
+/** Allow-list of RPCs the web app may call. Order/grouping mirrors the migrations. */
+export const GATEWAY_FUNCTIONS = [
+  // 018: audited commands
   "chapchap_admin_access",
   "chapchap_admin_profile",
   "chapchap_admin_post",
@@ -28,12 +30,30 @@ const ADMIN_FUNCTIONS = [
   "chapchap_admin_maintenance",
   "chapchap_admin_school_code",
   "chapchap_admin_dm",
+  // 019: identity
+  "chapchap_admin_whoami",
+  // 020: module reads and commands
+  "chapchap_admin_users",
+  "chapchap_admin_user",
+  "chapchap_admin_profile_edit",
+  "chapchap_admin_posts",
+  "chapchap_admin_post_detail",
+  "chapchap_admin_blobs",
+  "chapchap_admin_media",
+  "chapchap_admin_reports",
+  "chapchap_admin_report",
+  "chapchap_admin_report_assign",
+  "chapchap_admin_conversations",
+  "chapchap_admin_conversation",
+  "chapchap_admin_conversation_participants",
+  "chapchap_admin_message",
+  "chapchap_admin_dm_export",
+  "chapchap_admin_oversight_audit",
+  // 021: recorded enforcement check
+  "chapchap_admin_audit_probe",
 ] as const;
 
-const READ_FUNCTIONS = ["chapchap_admin_whoami"] as const;
-
-export type AdminFunction = (typeof ADMIN_FUNCTIONS)[number];
-export type GatewayFunction = AdminFunction | (typeof READ_FUNCTIONS)[number];
+export type GatewayFunction = (typeof GATEWAY_FUNCTIONS)[number];
 
 export class GatewayError extends Error {
   constructor(
@@ -62,7 +82,9 @@ function mapPgError(error: unknown): GatewayError {
   // 42501 insufficient_privilege: staff/MFA/scope denial raised by Postgres.
   if (e.code === "42501") return new GatewayError("forbidden", "Not permitted", e.message);
   // 22xxx/23514/23503/23505: bad input, constraint or FK from the RPC.
-  if (e.code?.startsWith("22") || ["23514", "23503", "23505", "P0001"].includes(e.code ?? "")) {
+  // P0002 = no_data_found: the target row does not exist (or is invisible), which is
+  // a bad request from the caller's point of view, not an outage.
+  if (e.code?.startsWith("22") || ["23514", "23503", "23505", "P0001", "P0002"].includes(e.code ?? "")) {
     return new GatewayError("invalid", "The request could not be completed", e.message);
   }
   return new GatewayError("unavailable", "The command centre database is unavailable", e.code);
@@ -96,17 +118,26 @@ async function beginAsStaff(client: Client, claims: GatewayClaims) {
   await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
 }
 
-/** Run a read-only gateway RPC inside a committed transaction. */
+/**
+ * Run a gateway RPC inside one committed transaction. Arguments are passed by
+ * *name* with bound parameters, so a caller cannot smuggle SQL through an
+ * argument key or value.
+ */
 export async function callGateway<T extends QueryResultRow>(
   claims: GatewayClaims,
   fn: GatewayFunction,
-  params: unknown[] = [],
+  args: Record<string, unknown> = {},
 ): Promise<T[]> {
-  if (![...ADMIN_FUNCTIONS, ...READ_FUNCTIONS].includes(fn)) {
+  if (!GATEWAY_FUNCTIONS.includes(fn)) {
     throw new GatewayError("forbidden", "Unknown gateway function");
   }
-  const placeholders = params.map((_, i) => `$${i + 1}`).join(", ");
-  const sql = `select * from public.${fn}(${placeholders})`;
+  const keys = Object.keys(args);
+  for (const key of keys) {
+    if (!/^[a-z_][a-z0-9_]*$/.test(key)) throw new GatewayError("forbidden", "Invalid argument name");
+  }
+  const params = keys.map((key) => args[key]);
+  const named = keys.map((key, i) => `${key} => $${i + 1}`).join(", ");
+  const sql = `select * from public.${fn}(${named})`;
   return withClient(async (client) => {
     try {
       await beginAsStaff(client, claims);

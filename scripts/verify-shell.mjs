@@ -16,7 +16,7 @@ const cases = [
   { name: "verified admin", cookie: "admin", path: "/admin", expect: 200, body: ["Your access", "All schools in the network", "global scope", "Read DMs"], absent: ["Manage staff", "Maintenance</"] },
   { name: "verified moderator", cookie: "moderator", path: "/admin", expect: 200, body: ["2 assigned school(s)", "Decide reports"], absent: ["Read DMs", "Manage staff", "Maintenance"] },
   { name: "moderator cannot open staff module", cookie: "moderator", path: "/admin/staff", expect: 404 },
-  { name: "moderator sidebar hides DM and staff modules", cookie: "moderator", path: "/admin", expect: 200, absent: ["Direct messages", "Staff &amp; permissions", "Maintenance"] },
+  { name: "moderator sidebar hides DM and staff modules", cookie: "moderator", path: "/admin", expect: 200, absent: ["Message oversight", "Staff &amp; permissions", "Maintenance"] },
   { name: "admin is denied the super-admin maintenance module", cookie: "admin", path: "/admin/maintenance", expect: 404 },
 
   { name: "super admin can open maintenance", cookie: "super_admin", path: "/admin/maintenance", expect: 200, body: ["Maintenance", "Planned"] },

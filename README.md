@@ -12,7 +12,8 @@ Supabase project as the ChapChap mobile app.
 | 1 | Threat model and design decisions (`docs/THREAT_MODEL.md`, `ASSUMPTIONS.md`) | Done |
 | 2 | Database: moderation state, RLS, audited RPCs (`db/proposed/018_*.sql`) | Proposed + tested locally |
 | 3 | Foundation: scaffold, Supabase SSR auth, MFA gate, role/scope, shell, generated types, action wrapper | Done |
-| 4+ | Feature modules (users, posts, reports, …) | Not started |
+| 4 | Moderation modules: users, posts/comments, media, reports + appeals, message oversight, enforcement probe (`db/proposed/020_*.sql`, `021_*.sql`) | Done, tested locally |
+| 5+ | Announcements, maintenance, school codes, staff, analytics, audit views, settings | Not started |
 
 Nothing has been applied to production. `APPLY.md` is the staging-first runbook.
 
@@ -48,7 +49,9 @@ npm run dev
 | `npm run db:types` | Regenerate `src/lib/database.types.ts` from a migration-built database |
 | `npm run verify:shell` | HTTP checks against a running dev server |
 | `npm run verify:build` | Audits the production build for privileged credentials |
-| `npm run db:test` | Apply 018/019 and run pgTAP against a **disposable** database |
+| `npm run db:test` | Apply 018–021 and run pgTAP against a **disposable** database |
+| `npm run test:e2e` | Playwright acceptance run (ban → writes fail → posts vanish). Skips without a Supabase project; needs `npx playwright install chromium` |
+| `python3 scripts/ban-evidence.py` | The same ban → enforcement flow without a browser, against a disposable database |
 
 `docs/evidence/` holds the actual output of these checks, with caveats.
 
@@ -59,7 +62,10 @@ src/app/(auth)      sign-in, MFA challenge, lost-authenticator help
 src/app/(admin)     authenticated shell and admin routes
 src/lib/auth        claims → MFA status → staff identity → permission policy
 src/lib/gateway     the only path to privileged SQL (typed, audited, committed)
-src/lib/actions     guarded server-action wrapper (session, permission, zod)
+src/lib/actions     guarded server-action wrapper (session, permission, zod) + moderation commands
+src/lib/data        typed read models, one function per gateway RPC
+src/components/moderation   tables, filters, reason-required command dialogs
 src/proxy.ts        session refresh + coarse route guard
 db/{proposed,rollback,tests}   numbered migrations, rollbacks, pgTAP suites
+tests/e2e           Playwright acceptance test (browser evidence)
 ```

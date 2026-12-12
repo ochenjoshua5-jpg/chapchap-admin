@@ -1,48 +1,26 @@
-# Unit + policy tests — 2026-12-12T15:53:50Z
-
-$ npm test
-
+# 3 unit tests + typecheck (regenerated 2026-12-12T16:35:10Z)
 (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
   - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
  RUN  v5.1.2 /home/user/chapchap-admin
+
 stderr | tests/guard.test.ts > guardedAction > does not leak internal errors to the client
 [action] unhandled Error
- ✓ tests/guard.test.ts > guardedAction > rejects an unauthenticated caller before validation 4ms
- ✓ tests/guard.test.ts > guardedAction > blocks an admin without MFA 1ms
- ✓ tests/guard.test.ts > guardedAction > rejects a signed-in non-admin 1ms
- ✓ tests/guard.test.ts > guardedAction > denies a moderator a permission reserved for admins 1ms
- ✓ tests/guard.test.ts > guardedAction > returns field errors from zod without calling the handler 21ms
- ✓ tests/guard.test.ts > guardedAction > passes a verified identity and claims to the handler 1ms
- ✓ tests/guard.test.ts > guardedAction > enforces school scope through ctx.requireSchool 1ms
- ✓ tests/guard.test.ts > guardedAction > does not leak internal errors to the client 1ms
- ✓ tests/guard.test.ts > guardedAction > maps gateway denials without exposing SQL detail 1ms
- ✓ tests/guard.test.ts > guardedAction > honours explicit role exclusions 0ms
- ✓ tests/guard.test.ts > guardedAction > reports ActionDenied as a conflict when the handler says so 0ms
- ✓ tests/claims.test.ts > mfaStatus > accepts a verified TOTP AAL2 session 2ms
- ✓ tests/claims.test.ts > mfaStatus > blocks staff without a second factor 0ms
- ✓ tests/claims.test.ts > mfaStatus > requires a TOTP factor specifically 0ms
- ✓ tests/claims.test.ts > mfaStatus > rejects anonymous and expired sessions 0ms
- ✓ tests/claims.test.ts > mfaStatus > downgrades a malformed amr claim to missing, never verified 0ms
- ✓ tests/claims.test.ts > gatewayClaims > forwards only the verified fields and forces the authenticated role 1ms
- ✓ tests/claims.test.ts > gatewayClaims > refuses to build claims without a subject 1ms
- ✓ tests/policy.test.ts > role permissions > gives moderators moderation but never global powers 3ms
- ✓ tests/policy.test.ts > role permissions > gives admins global data access including private messages 1ms
- ✓ tests/policy.test.ts > role permissions > reserves staff provisioning and maintenance for super admins 0ms
- ✓ tests/policy.test.ts > role permissions > orders roles strictly 0ms
- ✓ tests/policy.test.ts > school scope > limits moderators to assigned schools 0ms
- ✓ tests/policy.test.ts > school scope > does not scope global roles 0ms
- ✓ tests/policy.test.ts > identity parsing > rejects unknown roles, null and malformed payloads 1ms
- ✓ tests/policy.test.ts > identity parsing > keeps only string school ids 1ms
- ✓ tests/session.test.ts > sessionState > rejects accounts with no staff row (non-admin) 3ms
- ✓ tests/session.test.ts > sessionState > blocks admins who have not completed MFA 1ms
- ✓ tests/session.test.ts > sessionState > fails closed when the database cannot confirm identity 0ms
- ✓ tests/session.test.ts > sessionState > rejects missing, anonymous and malformed sessions 1ms
- ✓ tests/session.test.ts > sessionState > only reports ok with a database-confirmed identity 1ms
+
+ ✓ tests/guard.test.ts (11 tests) 33ms
+ ✓ tests/policy.test.ts (8 tests) 8ms
+ ✓ tests/claims.test.ts (7 tests) 11ms
+ ✓ tests/session.test.ts (5 tests) 5ms
+
  Test Files  4 passed (4)
       Tests  31 passed (31)
-   Start at  15:53:50
-   Duration  803ms (import 55%, transform 24%, tests 16%, worker 4%)
-    Isolate  4 workers spawned · ~99ms startup each (spawn + environment, per file)
-             at least ~297ms faster with isolate: false — reuses workers across files instead of one per file
-typecheck ok
+   Start at  16:35:10
+   Duration  787ms (import 66%, tests 17%, transform 10%, worker 6%)
+
+    Isolate  4 workers spawned · ~105ms startup each (spawn + environment, per file)
+             at least ~315ms faster with isolate: false — reuses workers across files instead of one per file
+
+
+$ npx tsc --noEmit
+clean (no output)

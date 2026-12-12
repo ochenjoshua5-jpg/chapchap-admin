@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NAV } from "@/components/shell/nav";
-import { requireStaffPage } from "@/lib/auth/actions";
+import { requireStaffPage } from "@/lib/auth/staff";
 import { can, ROLE_LABELS } from "@/lib/auth/policy";
 
 export const metadata: Metadata = { title: "Planned module" };

@@ -1,55 +1,18 @@
-# Production build credential audit — 2026-12-12T15:53:29Z
+# Production build credential audit (regenerated 2026-12-12T16:35:15Z)
 
-Build ran with CHAPCHAP_GATEWAY_DATABASE_URL containing the sentinel password 's3cr3t-sentinel-pw',
-so the scans below look for a real value, not just a variable name.
+> chapchap-command-centre@0.1.0 verify:build
+> node scripts/verify-build.mjs
 
-$ npm run build   (NODE_ENV=production)
-✓ Compiled successfully in 427ms
-  Generating static pages using 1 worker (0/5) ...
-  Generating static pages using 1 worker (1/5) 
-  Generating static pages using 1 worker (2/5) 
-  Generating static pages using 1 worker (3/5) 
-✓ Generating static pages using 1 worker (5/5) in 191ms
-Route (app)
-┌ ○ /
-├ ○ /_not-found
-├ ƒ /admin
-├ ƒ /admin/[section]
-├ ƒ /api/health
-├ ƒ /auth/callback
-├ ƒ /design-preview
-├ ƒ /login
-├ ƒ /mfa
-└ ƒ /mfa/lost
-ƒ Proxy (Middleware)
-○  (Static)   prerendered as static content
-ƒ  (Dynamic)  server-rendered on demand
-
-$ CHAPCHAP_GATEWAY_DATABASE_URL="postgresql://gateway_login:s3cr3t-sentinel-pw@localhost:5432/postgres" npm run verify:build
 Production build credential audit (.next/)
 
-ok   [client bundle] 21 files contain no gateway password (0)
+ok   [client bundle] 27 files contain no gateway password (0)
 ok   [client bundle] no service-role/secret key material (none)
 ok   [client bundle] no privileged env var names (none)
 ok   [client bundle] no admin RPC names (none)
-ok   [server bundle] 207 files contain no gateway password (0)
+ok   [server bundle] 364 files contain no gateway password (0)
 ok   [server bundle] no service-role/secret key material (none)
 ok   [source] no NEXT_PUBLIC_* variable can hold a privileged secret (none)
 ok   [source] no code path builds a service-role client (none)
 ok   [source] only example env files are tracked (.env.example)
 
 PASS: the built app holds no privileged credential
-
-$ grep -rn "s3cr3t-sentinel-pw" .next | wc -l
-0 files
-
-$ curl -sI http://127.0.0.1:3000/api/health   (production build, NEXT_PUBLIC_* only in the browser)
-HTTP/1.1 200 OK
-X-Frame-Options: DENY
-Referrer-Policy: strict-origin-when-cross-origin
-X-Content-Type-Options: nosniff
-Permissions-Policy: camera=(), microphone=(), geolocation=()
-Cache-Control: private, no-store
-
-Note: /design-preview appears in the route table but is gated by `NODE_ENV === "production" || CC_DESIGN_PREVIEW !== "1" -> notFound()`,
-so it returns 404 in production. In dev it also 404s unless CC_DESIGN_PREVIEW=1 (see 003_shell_http.txt).

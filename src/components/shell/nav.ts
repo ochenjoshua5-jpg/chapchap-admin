@@ -5,6 +5,8 @@ import {
   Building2,
   Flag,
   Gauge,
+  History,
+  Images,
   KeyRound,
   LayoutDashboard,
   Megaphone,
@@ -42,15 +44,17 @@ export const NAV: NavGroup[] = [
   {
     title: "Community",
     items: [
-      { href: "/admin/posts", label: "Posts & comments", permission: "posts.read", icon: BookOpenText, planned: true, description: "Hidden, featured and reported content" },
-      { href: "/admin/reports", label: "Reports", permission: "reports.read", icon: Flag, planned: true, description: "Triage queue and appeals" },
-      { href: "/admin/messages", label: "Direct messages", permission: "dm.read", icon: MessageSquareLock, planned: true, description: "Audited, reason-required access" },
+      { href: "/admin/posts", label: "Posts & comments", permission: "posts.read", icon: BookOpenText, description: "Hidden, featured and reported content" },
+      { href: "/admin/media", label: "Media", permission: "posts.read", icon: Images, description: "Content-addressed uploads" },
+      { href: "/admin/reports", label: "Reports", permission: "reports.read", icon: Flag, description: "Triage queue and appeals" },
+      { href: "/admin/messages", label: "Message oversight", permission: "dm.read", icon: MessageSquareLock, description: "Audited, reason-required access" },
+      { href: "/admin/messages/audit", label: "Oversight audit", permission: "dm.read", icon: History, description: "Who read which conversation" },
     ],
   },
   {
     title: "People & access",
     items: [
-      { href: "/admin/users", label: "Users", permission: "users.read", icon: Users, planned: true, description: "Warnings, suspensions, bans" },
+      { href: "/admin/users", label: "Users", permission: "users.read", icon: Users, description: "Warnings, suspensions, bans" },
       { href: "/admin/schools", label: "Schools & codes", permission: "settings.read", icon: Building2, planned: true, description: "Networks, schools, join codes" },
       { href: "/admin/staff", label: "Staff & permissions", permission: "staff.manage", icon: ShieldCheck, planned: true, description: "Roles and school scope" },
     ],

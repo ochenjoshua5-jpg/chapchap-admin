@@ -2,7 +2,6 @@
 
 import { redirect } from "next/navigation";
 
-import { getSessionState, type SessionState } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -19,27 +18,3 @@ export async function signOutAction() {
   await supabase.auth.signOut({ scope: "local" });
   redirect("/login?signed_out=1");
 }
-
-export type StaffSession = Extract<SessionState, { status: "ok" }>;
-
-/**
- * Page-level gate. The proxy already requires *a* session; this re-verifies MFA
- * and staff identity on every request (layout + page), never trusting the cookie.
- */
-export async function requireStaffPage(): Promise<StaffSession> {
-  const state = await getSessionState();
-  switch (state.status) {
-    case "ok":
-      return state;
-    case "missing_mfa":
-      redirect("/mfa");
-    case "unauthenticated":
-    case "anonymous":
-      redirect("/login");
-    case "not_staff":
-      redirect("/login?error=not_staff");
-    case "unavailable":
-      redirect("/login?error=unavailable");
-  }
-}
-

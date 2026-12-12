@@ -20,9 +20,11 @@ export type Permission =
   | "users.ban"
   | "users.delete"
   | "users.restore"
+  | "users.override"
   | "posts.read"
   | "posts.moderate"
   | "posts.delete"
+  | "posts.feature"
   | "reports.read"
   | "reports.decide"
   | "appeals.decide"
@@ -61,8 +63,10 @@ const ADMIN: Permission[] = [
   "users.ban",
   "users.delete",
   "users.restore",
+  "users.override",
   "posts.moderate",
   "posts.delete",
+  "posts.feature",
   "reports.decide",
   "appeals.decide",
   "announcements.publish",

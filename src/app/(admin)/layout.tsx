@@ -1,4 +1,4 @@
-import { requireStaffPage } from "@/lib/auth/actions";
+import { requireStaffPage } from "@/lib/auth/staff";
 import { Sidebar } from "@/components/shell/sidebar";
 
 export const dynamic = "force-dynamic";

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { Topbar } from "@/components/shell/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { requireStaffPage } from "@/lib/auth/actions";
+import { requireStaffPage } from "@/lib/auth/staff";
 import { can, ROLE_LABELS } from "@/lib/auth/policy";
 
 export const metadata: Metadata = { title: "Dashboard" };

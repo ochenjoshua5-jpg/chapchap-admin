@@ -2,11 +2,12 @@ import "server-only";
 
 import { cookies } from "next/headers";
 
-import { createClient } from "@/lib/supabase/server";
-import { fetchStaffIdentity, GatewayError } from "@/lib/gateway/client";
-import { gatewayClaims, mfaStatus, type MfaStatus, type VerifiedClaims } from "@/lib/auth/claims";
-import { fixturesEnabled, fixtureClaims, fixtureIdentity, isFixtureName, type FixtureName } from "@/lib/dev/fixtures";
+import type { MfaStatus, VerifiedClaims } from "@/lib/auth/claims";
+import { gatewayClaims, mfaStatus } from "@/lib/auth/claims";
 import type { StaffIdentity } from "@/lib/auth/policy";
+import { fixturesEnabled, fixtureClaims, fixtureIdentity, isFixtureName } from "@/lib/dev/fixtures";
+import { fetchStaffIdentity, GatewayError } from "@/lib/gateway/client";
+import { createClient } from "@/lib/supabase/server";
 
 export type SessionState =
   | { status: "unauthenticated" }
@@ -20,41 +21,58 @@ export type VerifiedSession = {
   claims: VerifiedClaims;
   mfa: MfaStatus;
   email: string | null;
-  /** Present only when the database confirms an active staff identity. */
   identity: StaffIdentity | null;
-  /** Why the database refused the identity lookup, if it did. */
   lookup: "ok" | "not_staff" | "unavailable";
-  /** True when this request was served from a local fixture (never in production). */
   fixture?: boolean;
 };
 
-/**
- * Verify the Supabase session and resolve staff scope.
- *
- * `getClaims()` verifies the JWT signature against the project JWKS (or delegates
- * to an Auth-server `getUser()` for symmetric keys); cookie contents are never
- * trusted. Staff scope is then confirmed by `chapchap_admin_whoami`, which
- * re-checks active staff status, TOTP AAL2 and school assignments in Postgres.
- */
-export async function readSession(): Promise<VerifiedSession> {
-  const cookieStore = await cookies();
+export type ClaimSource = () => Promise<VerifiedClaims | null>;
 
-  // Local evidence runs only. Requires the server flag, a non-production build,
-  // *and* a request that has no Supabase auth cookie at all.
-  if (fixturesEnabled() && !cookieStore.getAll().some((c) => c.name.startsWith("sb-"))) {
-    const name = cookieStore.get("cc-fixture")?.value;
-    if (isFixtureName(name)) {
-      const claims = fixtureClaims(name);
-      return { claims, mfa: mfaStatus(claims), email: `${name}@fixture.invalid`, identity: fixtureIdentity(name as FixtureName), lookup: "ok", fixture: true };
-    }
-  }
+/**
+ * Local evidence runs only: needs a non-production build, CC_DEV_FIXTURES=1, a
+ * fixture cookie and *no* Supabase session cookie. Never reachable in production
+ * and never able to call the gateway.
+ */
+async function fixtureSession(): Promise<VerifiedSession | null> {
+  if (!fixturesEnabled()) return null;
+  const store = await cookies();
+  if (store.getAll().some((c) => c.name.startsWith("sb-"))) return null;
+  const name = store.get("cc-fixture")?.value;
+  if (!isFixtureName(name)) return null;
+  const claims = fixtureClaims(name);
+  return {
+    claims,
+    mfa: mfaStatus(claims),
+    email: `${name}@fixture.invalid`,
+    identity: fixtureIdentity(name),
+    lookup: "ok",
+    fixture: true,
+  };
+}
+
+/**
+ * Verify a Supabase session and resolve staff scope.
+ *
+ * Cookie requests (pages, server actions) verify through `getClaims()` (JWKS
+ * signature, Auth-server fallback). Bearer requests (route handlers used by the
+ * mobile-session checks) pass the token explicitly. Either way the identity is
+ * then confirmed by `chapchap_admin_whoami`, which re-checks active staff, TOTP
+ * AAL2 and school scope inside Postgres.
+ */
+export async function readSession(source?: ClaimSource): Promise<VerifiedSession> {
+  const fixture = await fixtureSession();
+  if (fixture) return fixture;
 
   const supabase = await createClient();
-  const { data, error } = await supabase.auth.getClaims();
-  if (error || !data?.claims) {
-    return { claims: {}, mfa: "invalid_claims", email: null, identity: null, lookup: "unavailable" };
+  let claims: VerifiedClaims | null = null;
+
+  if (source) claims = await source();
+  else {
+    const { data, error } = await supabase.auth.getClaims();
+    if (!error && data?.claims) claims = data.claims as VerifiedClaims;
   }
-  const claims = data.claims as VerifiedClaims;
+  if (!claims) return { claims: {}, mfa: "invalid_claims", email: null, identity: null, lookup: "unavailable" };
+
   const email = typeof (claims as { email?: unknown }).email === "string" ? (claims as { email: string }).email : null;
   const mfa = mfaStatus(claims);
   if (mfa !== "verified") return { claims, mfa, email, identity: null, lookup: "ok" };
@@ -71,7 +89,6 @@ export async function readSession(): Promise<VerifiedSession> {
   }
 }
 
-/** Collapse a verified session into the state the UI switches on. */
 export function sessionState(session: VerifiedSession): SessionState {
   if (session.mfa === "invalid_claims") return { status: "unauthenticated" };
   if (session.mfa === "anonymous") return { status: "anonymous" };
