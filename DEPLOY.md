@@ -165,3 +165,48 @@ universal join code (018 removed it deliberately).
   database and an admin token; they are operator tools, not part of the app.
 - Notification delivery, media previews, password reset for locked-out staff and
   report-suspension appeals are outside this release; see `ASSUMPTIONS.md`.
+
+## 9. Deployment record — Vercel (2026-12-12)
+
+Live now, and what is still missing.
+
+| Thing | Value |
+|---|---|
+| Vercel project | `chapchap-command-centre` — `prj_qhBPnK769pjzTsPdF6xoOtDEtTK2` |
+| Public production URL | <https://chapchap-command-centre.vercel.app> |
+| Git link | `ochenjoshua5-jpg/chapchap-admin`, production branch `main` |
+| Production commit | `3897aa3` (this branch, `arena/e0486ff5-chapchap-admin`) |
+| Env set | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Sensitive) |
+| Env **not** set | `CHAPCHAP_GATEWAY_KEY`, `CC_GATEWAY_REQUIRED`, `SUPABASE_JWKS`, `APP_URL`, `CC_DEV_FIXTURES` |
+
+Verified against the live deployment:
+
+- `GET /api/health` → `200` `{"ok":true,"service":"chapchap-command-centre"}`.
+- `GET /login` and `GET /admin/users` (no cookie) → `307` to `/login?next=…`, which
+  renders the sign-in shell. So routing, the proxy, the CSP/HSTS headers, and the
+  Tailwind build all work on Vercel.
+- `chapchap-command-centre-git-main-…` is the branch alias; the
+  `-ochenjoshua5-5227` alias is *behind Vercel's own SSO* (team deployment
+  protection), so share the clean project domain above.
+
+**Why sign-in cannot succeed yet.** Two independent blockers, both outside the
+repository:
+
+1. **No database for this console.** The Supabase org has no project holding
+   migrations 001–022 (the only project is paused and not reachable through the
+   connector; project creation is at the org's active-project limit). The prod
+   env points at the mobile project `ttvlxrordwzsfuekxtpm`, where 018–022 do not
+   exist and, per `APPLY.md`, must not be applied without the 001–017 ownership
+   and staging review.
+2. **No `chapchap_gateway` role token.** That project uses new-style
+   `sb_publishable_…`/`sb_secret_…` API keys, so there is no legacy JWT secret to
+   mint a `role: chapchap_gateway` token from. Without it every console RPC is
+   refused by design (`CC_GATEWAY_REQUIRED=1` would make that a boot failure
+   instead of a half-working console).
+
+To finish, either (a) point this project at a Supabase project that has 001–022
+applied and a legacy JWT secret, then set `CHAPCHAP_GATEWAY_KEY` +
+`CC_GATEWAY_REQUIRED=1` and redeploy, or (b) enable legacy JWT signing for
+`ttvlxrordwzsfuekxtpm`, apply `db/proposed/018…022` there in order after the
+staging review in `APPLY.md`, mint the role token, and set the same two
+variables.
