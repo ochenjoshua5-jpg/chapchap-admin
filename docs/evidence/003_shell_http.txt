@@ -1,0 +1,34 @@
+ok   ordinary user (no staff row) (/admin -> 307)
+ok   staff without MFA (/admin -> 307)
+ok   verified admin (/admin -> 200)
+ok   verified moderator (/admin -> 200)
+ok   moderator cannot open staff module (/admin/staff -> 404)
+ok   moderator sidebar hides DM and staff modules (/admin -> 200)
+ok   admin is denied the super-admin maintenance module (/admin/maintenance -> 404)
+ok   super admin can open maintenance (/admin/maintenance -> 200)
+ok   no cookie on protected route (/admin -> 307)
+ok   health endpoint (/api/health -> 200)
+ok   design preview disabled (/design-preview -> 404)
+
+11/11 shell checks passed
+
+$ curl -sI -H "cookie: cc-fixture=nonstaff" http://127.0.0.1:3000/admin
+HTTP/1.1 307 Temporary Redirect
+location: /login?error=not_staff
+
+$ curl -sI -H "cookie: cc-fixture=nomfa" http://127.0.0.1:3000/admin
+HTTP/1.1 307 Temporary Redirect
+location: /mfa
+
+$ curl -sI http://127.0.0.1:3000/admin
+HTTP/1.1 307 Temporary Redirect
+location: /login
+
+$ curl -sI http://127.0.0.1:3000/api/health
+HTTP/1.1 200 OK
+(production build headers, see 003_build_security.txt)
+
+# No database was reachable from the dev server for these checks. Identity came
+# from the CC_DEV_FIXTURES=1 fixtures (non-production only), so these results
+# exercise routing/rendering, not Postgres. The database-side denial evidence is
+# in docs/evidence/018_command_centre.tap (92/92) and docs/evidence/019_staff_identity.tap.
