@@ -52,4 +52,4 @@ Permissions-Policy: camera=(), microphone=(), geolocation=()
 Cache-Control: private, no-store
 
 Note: /design-preview appears in the route table but is gated by `NODE_ENV === "production" || CC_DESIGN_PREVIEW !== "1" -> notFound()`,
-so it returns 404 in production (see 003_shell_http.txt for the dev-mode 404 with the flag unset too).
+so it returns 404 in production. In dev it also 404s unless CC_DESIGN_PREVIEW=1 (see 003_shell_http.txt).
