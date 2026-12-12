@@ -1,7 +1,5 @@
 import "server-only";
 
-import { Client, type QueryResultRow } from "pg";
-
 import type { Permission } from "@/lib/auth/policy";
 import type { StaffIdentity } from "@/lib/auth/policy";
 import { serverEnv } from "@/lib/env";
@@ -9,14 +7,22 @@ import { serverEnv } from "@/lib/env";
 /**
  * The only path from the web app into privileged SQL.
  *
- * Contract (see APPLY.md):
- *  - one short-lived connection per call, from a dedicated NOINHERIT login whose
- *    only privilege is SET ROLE chapchap_gateway;
- *  - the role and the *verified* JWT claims are set transaction-locally, so a
- *    pooled connection can never leak identity into another request;
- *  - we COMMIT before returning any data. Callers must not stream a response
- *    from inside the transaction (the audit row and the read are atomic).
- *  - no dynamic SQL, no service-role key, no chat tables: only the 8 + 1 RPCs.
+ * Contract (see DEPLOY.md):
+ *  - one HTTPS request per call to the Supabase project's PostgREST, carrying the
+ *    `chapchap_gateway` role's own JWT in `Authorization`, so the SQL role is
+ *    `chapchap_gateway` and no request header can promote an anon request;
+ *  - the *user's* verified claims travel as PostgREST's `request.jwt.claim.*`
+ *    settings, which apply to that single request transaction only, so no
+ *    identity can leak into another request;
+ *  - PostgREST answers only after the transaction committed, so a response is
+ *    never streamed from inside the transaction (the audit row and the change
+ *    are atomic);
+ *  - a fixed allow-list of RPC names, arguments by name, no dynamic SQL, no
+ *    service-role key, no chat tables.
+ *
+ * `CHAPCHAP_GATEWAY_KEY` is server-only and is the whole privilege boundary:
+ * without it the calls are `authenticated`, and the migrations grant *nothing*
+ * to `authenticated` on these functions.
  */
 
 /** Allow-list of RPCs the web app may call. Order/grouping mirrors the migrations. */
@@ -92,83 +98,78 @@ export type GatewayClaims = {
   exp?: number;
 };
 
-function mapPgError(error: unknown): GatewayError {
-  const e = error as { code?: string; message?: string };
-  // 42501 insufficient_privilege: staff/MFA/scope denial raised by Postgres.
-  if (e.code === "42501") return new GatewayError("forbidden", "Not permitted", e.message);
-  // 22xxx/23514/23503/23505: bad input, constraint or FK from the RPC.
-  // P0002 = no_data_found: the target row does not exist (or is invisible), which is
-  // a bad request from the caller's point of view, not an outage.
-  if (e.code?.startsWith("22") || ["23514", "23503", "23505", "P0001", "P0002"].includes(e.code ?? "")) {
-    return new GatewayError("invalid", "The request could not be completed", e.message);
+function assertArgs(args: Record<string, unknown>) {
+  for (const key of Object.keys(args)) {
+    if (!/^[a-z_][a-z0-9_]*$/.test(key)) throw new GatewayError("forbidden", "Invalid argument name");
   }
-  return new GatewayError("unavailable", "The command centre database is unavailable", e.code);
-}
-
-async function withClient<T>(fn: (client: Client) => Promise<T>): Promise<T> {
-  const { gatewayUrl } = serverEnv();
-  const client = new Client({
-    connectionString: gatewayUrl,
-    application_name: "chapchap-command-centre",
-    statement_timeout: 15_000,
-    query_timeout: 20_000,
-    ssl: gatewayUrl.includes("sslmode=disable") ? false : undefined,
-  });
-  try {
-    await client.connect();
-    return await fn(client);
-  } catch (error) {
-    throw error instanceof GatewayError ? error : mapPgError(error);
-  } finally {
-    await client.end().catch(() => undefined);
-  }
-}
-
-async function beginAsStaff(client: Client, claims: GatewayClaims) {
-  // Defensive: never run as the gateway role without a user identity.
-  if (!claims.sub) throw new GatewayError("forbidden", "Missing identity");
-  await client.query("begin");
-  await client.query("set local role chapchap_gateway");
-  // Transaction-local: `true` for is_local. Parameterised, never interpolated.
-  await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
 }
 
 /**
- * Run a gateway RPC inside one committed transaction. Arguments are passed by
- * *name* with bound parameters, so a caller cannot smuggle SQL through an
- * argument key or value.
+ * Run a gateway RPC. Arguments are passed by *name* in the JSON body, so a
+ * caller cannot smuggle SQL through an argument key or value; the function name
+ * must be on the allow-list above.
  */
-export async function callGateway<T extends QueryResultRow>(
+export async function callGateway<T = unknown>(
   claims: GatewayClaims,
   fn: GatewayFunction,
   args: Record<string, unknown> = {},
-): Promise<T[]> {
-  if (!GATEWAY_FUNCTIONS.includes(fn)) {
-    throw new GatewayError("forbidden", "Unknown gateway function");
+): Promise<T> {
+  if (!GATEWAY_FUNCTIONS.includes(fn)) throw new GatewayError("forbidden", "Unknown gateway function");
+  if (!claims.sub) throw new GatewayError("forbidden", "Missing identity");
+  assertArgs(args);
+  const { supabaseUrl, gatewayKey } = serverEnv();
+
+  let response: Response;
+  try {
+    response = await fetch(`${supabaseUrl}/rest/v1/rpc/${fn}`, {
+      method: "POST",
+      cache: "no-store",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        apikey: gatewayKey ?? serverEnv().anonKey,
+        authorization: `Bearer ${gatewayKey ?? serverEnv().anonKey}`,
+        // PostgREST maps these to transaction-local `request.jwt.claim.*` settings.
+        "request.jwt.claim.sub": claims.sub,
+        "request.jwt.claim.role": "authenticated",
+        "request.jwt.claim.aal": claims.aal,
+        "request.jwt.claim.amr": JSON.stringify(claims.amr ?? []),
+        "request.jwt.claim.is_anonymous": String(claims.is_anonymous ?? false),
+      },
+      body: JSON.stringify(args),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new GatewayError("unavailable", "The command centre database is unavailable");
   }
-  const keys = Object.keys(args);
-  for (const key of keys) {
-    if (!/^[a-z_][a-z0-9_]*$/.test(key)) throw new GatewayError("forbidden", "Invalid argument name");
-  }
-  const params = keys.map((key) => args[key]);
-  const named = keys.map((key, i) => `${key} => $${i + 1}`).join(", ");
-  const sql = `select * from public.${fn}(${named})`;
-  return withClient(async (client) => {
-    try {
-      await beginAsStaff(client, claims);
-      const result = await client.query<T>(sql, params);
-      await client.query("commit");
-      return result.rows;
-    } catch (error) {
-      await client.query("rollback").catch(() => undefined);
-      throw error;
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    // 42501 insufficient_privilege: staff/MFA/scope denial raised by Postgres.
+    // 401/403: the gateway key is missing or rejected (a deployment fault, but a
+    // refusal either way — never retried with a different credential).
+    if (response.status === 401 || response.status === 403 || /42501|admin access denied|insufficient_privilege|permission denied/i.test(detail)) {
+      throw new GatewayError("forbidden", "Not permitted", detail.slice(0, 200));
     }
-  });
+    if (response.status >= 500) throw new GatewayError("unavailable", "The command centre database is unavailable", detail.slice(0, 200));
+    throw new GatewayError("invalid", "The request could not be completed", detail.slice(0, 200));
+  }
+  return (await response.json()) as T;
+}
+
+/**
+ * Read-only calls: server components await the RPC's scalar/JSON result
+ * directly, so unwrap the single-column row PostgREST returns.
+ */
+export async function gatewayQuery<T>(claims: GatewayClaims, fn: GatewayFunction, args: Record<string, unknown> = {}): Promise<T> {
+  const rows = await callGateway<Record<string, unknown>[]>(claims, fn, args);
+  const row = Array.isArray(rows) ? (rows[0] ?? {}) : (rows as Record<string, unknown>);
+  const values = Object.values(row);
+  return (values.length === 1 ? values[0] : row) as T;
 }
 
 export async function fetchStaffIdentity(claims: GatewayClaims): Promise<StaffIdentity | null> {
-  const rows = await callGateway<{ chapchap_admin_whoami: unknown }>(claims, "chapchap_admin_whoami");
-  const value = rows[0]?.chapchap_admin_whoami;
+  const value = await gatewayQuery<unknown>(claims, "chapchap_admin_whoami");
   if (!value || typeof value !== "object") return null;
   const { role, schools } = value as { role?: unknown; schools?: unknown };
   if (role !== "super_admin" && role !== "admin" && role !== "moderator") return null;

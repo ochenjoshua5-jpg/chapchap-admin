@@ -61,7 +61,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const rows = await callGateway<{ chapchap_admin_audit_export: unknown }>(gatewayClaims(session.claims), "chapchap_admin_audit_export", {
+    const payload = await callGateway<{ rows?: unknown[][]; count?: number; header?: string[] } | null>(gatewayClaims(session.claims), "chapchap_admin_audit_export", {
       q: url.searchParams.get("q") || null,
       action: action || null,
       actor: actor || null,
@@ -69,7 +69,6 @@ export async function GET(request: Request) {
       before: before || null,
       why,
     });
-    const payload = rows[0]?.chapchap_admin_audit_export as { rows?: unknown[][]; count?: number; header?: string[] } | undefined;
     if (!payload || !Array.isArray(payload.rows)) return bad("Export failed.", 503);
     const header = payload.header ?? [];
     const body = [header.map(cell).join(","), ...payload.rows.map((row) => row.map(cell).join(",")), ""].join("\r\n");

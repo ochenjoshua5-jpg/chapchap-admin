@@ -14,18 +14,24 @@ gateway login that can `SET ROLE chapchap_gateway`.
 | PostgreSQL 15+ with migrations 001–017 applied | The command centre is additive on top of the mobile schema | `select count(*) from supabase_migrations.schema_migrations;` |
 | `018`–`022` applied | All console RPCs live there | `select proname from pg_proc where proname like 'chapchap_admin_%';` |
 | A `chapchap_gateway` role (NOLOGIN) | The only role the app may assume | `select rolcanlogin from pg_roles where rolname='chapchap_gateway';` → `f` |
-| A dedicated login, `NOINHERIT`, no table grants | It may only `SET ROLE chapchap_gateway` | `select rolname, rolinherit from pg_roles where rolname='cc_gateway_login';` → `f` |
+| That role's JWT as a server secret | PostgREST derives the SQL role from the token; no header can promote an anon request | `select distinct role from …` is not enough — prove it with the refusal test in §6 |
 | Supabase project (Auth + PostgREST) | Sign-in, TOTP, session refresh | `curl -s $NEXT_PUBLIC_SUPABASE_URL/auth/v1/health` |
 | One staff identity with TOTP enrolled | Bootstrap (see `APPLY.md`) | Sign in and land on `/mfa`, then `/admin` |
 
-Create the login and grant only what it needs:
+How the token works (this is the whole security model on the deployed stack):
 
-```sql
-create role cc_gateway_login login password :'pw' noinherit nosuperuser nocreatedb nocreaterole;
-grant chapchap_gateway to cc_gateway_login;
-revoke all on schema public, cc_private from cc_gateway_login;  -- SET ROLE is enough
-```
+1. The console sends `Authorization: Bearer <CHAPCHAP_GATEWAY_KEY>` to
+   `/rest/v1/rpc/<allow-listed function>`; PostgREST runs the request as the SQL
+   role named in that token's `role` claim — `chapchap_gateway`.
+2. The *operator's* verified claims travel alongside as `request.jwt.claim.*`
+   headers, which PostgREST applies to that one transaction, so `auth.uid()` and
+   `auth.jwt()` see the operator — never the web request's own JSON.
+3. The migrations grant these functions to `chapchap_gateway` only, so the same
+   request with the anon key (or a student JWT) is a 401/403. §6 proves it.
 
+Because a role token is a bearer credential, treat it like the old login: store it
+as a *Sensitive* Vercel env var, never in the client bundle (`verify:build` fails
+the release if it is), and rotate it by changing the JWT secret and redeploying.
 `REVOKE … FROM PUBLIC` is already done by the migrations for every RPC.
 
 ## 2. Environment
@@ -37,15 +43,17 @@ missing or looks like a service-role key (`src/lib/env.ts`).
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Project URL. Also the only host allowed in the CSP `connect-src`. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Anon key. A `service_role` JWT or `sb_secret_…` key is rejected at boot. |
-| `CHAPCHAP_GATEWAY_DATABASE_URL` | **no** | `postgresql://cc_gateway_login:…@host:5432/postgres?sslmode=verify-full`. Server-only. |
+| `CHAPCHAP_GATEWAY_KEY` | **no** | The `chapchap_gateway` role's own JWT. Server-only, the whole privilege boundary. Never a `service_role`/`sb_secret_…` key (boot rejects those). |
+| `CC_GATEWAY_REQUIRED` | no | `1` in deployments: refuse to boot without `CHAPCHAP_GATEWAY_KEY` instead of degrading to `authenticated`. |
 | `SUPABASE_JWKS` | no | Optional: pin signing keys instead of JWKS discovery. |
 | `APP_URL` | no | Absolute origin for emailed/auth links and redirect checks. |
-| `CHAPCHAP_GATEWAY_PG` | no | **Must be unset in deployments.** `1` makes the app talk to Postgres directly, which is for the local evidence runs only. |
 | `CC_DEV_FIXTURES` | no | **Must be unset in deployments.** The fixtures are additionally disabled by `NODE_ENV=production`. |
 
 For Vercel: set all of the above under *Project → Settings → Environment
-Variables*, mark the gateway DSN as *Sensitive*, and set `CHAPCHAP_GATEWAY_PG` and
-`CC_DEV_FIXTURES` to nothing at all (not `0` — unset).
+Variables*, mark `CHAPCHAP_GATEWAY_KEY` as *Sensitive*, and do not define
+`CC_DEV_FIXTURES` at all (not `0` — absent). The `CHAPCHAP_GATEWAY_PG` /
+`CHAPCHAP_GATEWAY_DATABASE_URL` local-evidence switches are gone: there is one
+transport, the one that works on serverless.
 
 ## 3. Build and release
 
@@ -111,10 +119,12 @@ measure before pushing more than a few hundred audited commands per second.
 ## 6. Post-deploy checks (all read-only)
 
 ```sh
-# 1. The gateway login really cannot read a table directly.
-psql "$CHAPCHAP_GATEWAY_DATABASE_URL" -c 'select * from public.chapchap_admins'      # expect permission denied
+# 1. The gateway role can call its RPCs but cannot read a table directly.
+#    (Run as the migration owner; `chapchap_gateway` deliberately has no table grants.)
+psql "$OWNER_DSN" -c "set role chapchap_gateway; select * from public.chapchap_admins"   # expect permission denied
 
-# 2. The API roles cannot call the console RPCs.
+# 2. The same RPC with the *anon* key instead of the gateway key is refused —
+#    this is the deployed-stack version of "the role token is the boundary".
 curl -s "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/rpc/chapchap_admin_audit" \
   -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY" -H "authorization: Bearer $NEXT_PUBLIC_SUPABASE_ANON_KEY" \
   -H 'content-type: application/json' -d '{}'                                       # expect 401/403/404

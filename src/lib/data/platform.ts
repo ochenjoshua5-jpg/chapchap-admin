@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { GatewayClaims } from "@/lib/gateway/client";
-import { gatewayQuery } from "@/lib/gateway/query";
+import { gatewayQuery } from "@/lib/gateway/client";
 
 /**
  * Read models for the platform surfaces (migration 022). Each function is a thin

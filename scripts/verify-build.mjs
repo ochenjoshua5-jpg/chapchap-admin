@@ -22,15 +22,12 @@ import path from "node:path";
 
 const root = process.cwd();
 const buildDir = path.join(root, ".next");
-const dsn = process.env.CHAPCHAP_GATEWAY_DATABASE_URL ?? "";
-let password = "";
-try {
-  password = dsn ? decodeURIComponent(new URL(dsn).password) : "";
-} catch {
-  password = "";
-}
+// The one privileged credential the deployed app carries. Every check below is
+// about *this value* and the names around it, so read it from the same variable
+// the server reads (never print it).
+const gatewayKey = (process.env.CHAPCHAP_GATEWAY_KEY ?? "").trim();
 
-const PRIVILEGED_NAMES = ["CHAPCHAP_GATEWAY_DATABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_JWKS", "SB_SECRET"];
+const PRIVILEGED_NAMES = ["CHAPCHAP_GATEWAY_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_JWKS"];
 const ADMIN_RPCS = ["chapchap_admin_dm", "chapchap_admin_access", "chapchap_admin_school_code"];
 // A real service-role JWT payload decodes to {"role":"service_role"}; the secret
 // key format is a long sb_secret_ token (the prefix alone appears in SDK docs).
@@ -69,12 +66,12 @@ async function scan(scope, dir, { allowNames }) {
     files += 1;
     const text = await readFile(file, "utf8");
     const rel = path.relative(root, file);
-    if (password && password.length >= 8 && text.includes(password)) found.password.push(rel);
+    if (gatewayKey.length >= 8 && text.includes(gatewayKey)) found.password.push(rel);
     for (const name of PRIVILEGED_NAMES) if (text.includes(name)) found.names.push(`${rel}:${name}`);
     for (const rpc of ADMIN_RPCS) if (text.includes(rpc)) found.rpcs.push(`${rel}:${rpc}`);
     if (SUBSTANTIVE.some((pattern) => pattern.test(text))) found.secrets.push(rel);
   }
-  check(scope, found.password.length === 0, `${files} files contain no gateway password (${found.password.length})`);
+  check(scope, found.password.length === 0, `${files} files contain no gateway key (${found.password.length})`);
   check(scope, found.secrets.length === 0, `no service-role/secret key material (${found.secrets.slice(0, 3).join(", ") || "none"})`);
   if (!allowNames) {
     check(scope, found.names.length === 0, `no privileged env var names (${found.names.slice(0, 3).join(", ") || "none"})`);

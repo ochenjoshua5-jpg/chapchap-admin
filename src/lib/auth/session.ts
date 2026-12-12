@@ -104,6 +104,10 @@ export async function getSessionState(): Promise<SessionState> {
 
 export function isConfigured() {
   return Boolean(
-    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY && process.env.CHAPCHAP_GATEWAY_DATABASE_URL,
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
+    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) &&
+    // Without the gateway role JWT every privileged RPC is refused by design, so
+    // the console is "configured" only when it can actually reach them.
+    Boolean(process.env.CHAPCHAP_GATEWAY_KEY?.trim()),
   );
 }

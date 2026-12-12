@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { ActionDenied, guardedAction } from "@/lib/actions/guard";
-import { gatewayQuery } from "@/lib/gateway/query";
+import { gatewayQuery } from "@/lib/gateway/client";
 
 /**
  * Platform commands (migration 022). Same contract as the moderation actions:

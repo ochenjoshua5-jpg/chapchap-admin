@@ -37,8 +37,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   try {
-    const rows = await callGateway<{ chapchap_admin_dm_export: unknown }>(gatewayClaims(session.claims), "chapchap_admin_dm_export", { conversation: id, why });
-    const payload = rows[0]?.chapchap_admin_dm_export;
+    const payload = await callGateway<unknown>(gatewayClaims(session.claims), "chapchap_admin_dm_export", { conversation: id, why });
     if (!payload) return NextResponse.json({ error: "Nothing to export." }, { status: 404 });
     const body = [
       "ChapChap Command Centre — private-message evidence export",

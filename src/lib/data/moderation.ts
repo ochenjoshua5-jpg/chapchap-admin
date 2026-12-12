@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { GatewayClaims } from "@/lib/gateway/client";
-import { gatewayQuery } from "@/lib/gateway/query";
+import { gatewayQuery } from "@/lib/gateway/client";
 
 /**
  * Read models for the moderation modules. Every function maps 1:1 to a gateway

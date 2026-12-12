@@ -6,7 +6,7 @@ import { can } from "@/lib/auth/policy";
 import { readSession } from "@/lib/auth/session";
 import { data } from "@/lib/data/moderation";
 import { probeVerdict, runEnforcementProbe } from "@/lib/evidence/probe";
-import { gatewayQuery } from "@/lib/gateway/query";
+import { gatewayQuery } from "@/lib/gateway/client";
 
 /**
  * POST /api/enforcement-probe

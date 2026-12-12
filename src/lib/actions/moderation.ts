@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import { ActionDenied, guardedAction } from "@/lib/actions/guard";
 import { can } from "@/lib/auth/policy";
-import { gatewayQuery } from "@/lib/gateway/query";
+import { gatewayQuery } from "@/lib/gateway/client";
 
 /**
  * Moderation commands. Every action:
