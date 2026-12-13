@@ -74,6 +74,42 @@ jobs:
       - name: Run pgTAP suites
         run: supabase test db
 
+      - name: Assert every assertion ran
+        # `supabase test db` fails on a `not ok`, but a suite that dies early only
+        # prints "planned N but ran M". Re-run each file directly, require its TAP
+        # output to match the expected total exactly, and publish the totals so a
+        # green run is self-describing rather than a claim.
+        run: |
+          set -euo pipefail
+          expected="018_command_centre.sql:92 019_staff_identity.sql:7 020_moderation_modules.sql:101 021_enforcement_probe.sql:6 022_platform_surfaces.sql:106 024_authorization_matrix.sql:202"
+          total=0
+          summary=""
+          for pair in $expected; do
+            file="supabase/tests/${pair%%:*}"
+            want="${pair##*:}"
+            out="$(docker exec -i supabase_db_chapchap-ci psql -U postgres -d postgres -X -q -t -A -f - < "$file")"
+            if grep -q '^not ok' <<<"$out"; then
+              echo "FAILED assertions in $file:"; grep -A3 '^not ok' <<<"$out"; exit 1
+            fi
+            got="$(grep -c '^ok ' <<<"$out" || true)"
+            if [ "$got" != "$want" ]; then
+              echo "::error file=$file::$got assertions ran, $want expected"
+              tail -20 <<<"$out"
+              exit 1
+            fi
+            echo "$file: $got/$want ok"
+            summary="${summary}| \`${pair%%:*}\` | $got | $want |\n"
+            total=$((total + got))
+          done
+          echo "total assertions: $total"
+          {
+            echo "### pgTAP: $total assertions, 0 failures"
+            echo ""
+            echo "| suite | ok | planned |"
+            echo "|---|---|---|"
+            echo -e "$summary"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Dump logs on failure
         if: failure()
         run: |
