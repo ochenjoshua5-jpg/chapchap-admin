@@ -22,29 +22,29 @@ ok 20 - media initially visible
 ok 21 - permitted mobile profile update
 ok 22 - no direct moderation write
 ok 23 - no physical post deletion
-ok 24 - gateway rejects forwarded student: chapchap_admin_access
-ok 25 - gateway rejects forwarded student: chapchap_admin_announcement
-ok 26 - gateway rejects forwarded student: chapchap_admin_case
-ok 27 - gateway rejects forwarded student: chapchap_admin_dm
-ok 28 - gateway rejects forwarded student: chapchap_admin_maintenance
-ok 29 - gateway rejects forwarded student: chapchap_admin_post
-ok 30 - gateway rejects forwarded student: chapchap_admin_profile
-ok 31 - gateway rejects forwarded student: chapchap_admin_school_code
-ok 32 - gateway rejects missing identity: chapchap_admin_access
-ok 33 - gateway rejects missing identity: chapchap_admin_announcement
-ok 34 - gateway rejects missing identity: chapchap_admin_case
-ok 35 - gateway rejects missing identity: chapchap_admin_dm
-ok 36 - gateway rejects missing identity: chapchap_admin_maintenance
-ok 37 - gateway rejects missing identity: chapchap_admin_post
-ok 38 - gateway rejects missing identity: chapchap_admin_profile
-ok 39 - gateway rejects missing identity: chapchap_admin_school_code
-ok 40 - no gateway table privileges on any chat table
-ok 41 - gateway cannot read chat tables
-ok 42 - gateway cannot update log
-ok 43 - gateway cannot delete log
-ok 44 - gateway cannot truncate log
+ok 24 - authenticated session rejects a student: chapchap_admin_access
+ok 25 - authenticated session rejects a student: chapchap_admin_announcement
+ok 26 - authenticated session rejects a student: chapchap_admin_case
+ok 27 - authenticated session rejects a student: chapchap_admin_dm
+ok 28 - authenticated session rejects a student: chapchap_admin_maintenance
+ok 29 - authenticated session rejects a student: chapchap_admin_post
+ok 30 - authenticated session rejects a student: chapchap_admin_profile
+ok 31 - authenticated session rejects a student: chapchap_admin_school_code
+ok 32 - authenticated session rejects a missing identity: chapchap_admin_access
+ok 33 - authenticated session rejects a missing identity: chapchap_admin_announcement
+ok 34 - authenticated session rejects a missing identity: chapchap_admin_case
+ok 35 - authenticated session rejects a missing identity: chapchap_admin_dm
+ok 36 - authenticated session rejects a missing identity: chapchap_admin_maintenance
+ok 37 - authenticated session rejects a missing identity: chapchap_admin_post
+ok 38 - authenticated session rejects a missing identity: chapchap_admin_profile
+ok 39 - authenticated session rejects a missing identity: chapchap_admin_school_code
+ok 40 - row-level security hides every conversation from a staff session that is not a participant
+ok 41 - a console session cannot write chat rows directly (only through the guarded definer path)
+ok 42 - a console session cannot update log
+ok 43 - a console session cannot delete log
+ok 44 - a console session cannot truncate log
 ok 45 - super admin without MFA denied
-ok 46 - non-TOTP AAL2 denied
+ok 46 - anonymous identity with AAL2 denied
 ok 47 - cross-school profile denied
 ok 48 - cross-school post denied
 ok 49 - mixed-school report denied
@@ -79,9 +79,9 @@ ok 77 - maintenance denies definer chat send
 ok 78 - maintenance denies active user writes
 ok 79 - immutability trigger stops accidental owner deletion
 ok 80 - universal seed retired
-ok 81 - one-time secret works with 016
-ok 82 - legacy enrollment returns mobile profile
-ok 83 - unsanctioned write allowed
+ok 81 - legacy enrollment returns mobile profile
+ok 82 - unsanctioned write allowed
+ok 83 - one-time secret works with 016
 ok 84 - revoke returns no plaintext
 ok 85 - revoked code no longer valid
 ok 86 - no code material logged

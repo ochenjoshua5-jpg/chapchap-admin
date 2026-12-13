@@ -22,7 +22,7 @@ Nothing has been applied to production. `APPLY.md` is the staging-first runbook.
 
 - **No service-role key anywhere.** The browser only ever holds the anon key, and
   every privileged write goes through one dedicated, `NOINHERIT` Postgres login
-  that may only `SET ROLE chapchap_gateway`.
+  that runs on the admin's own Supabase session and re-authorizes in-database.
 - **Authorization is in Postgres.** RLS plus 38 `SECURITY DEFINER` RPCs decide
   what happens; the UI only decides what to offer. The app can be wrong without
   becoming a privilege escalation.
@@ -37,7 +37,7 @@ Nothing has been applied to production. `APPLY.md` is the staging-first runbook.
 - **Headers and CSP.** `next.config.ts` ships a strict CSP (no framing, no
   plugins, `form-action 'self'`), HSTS in production, `no-store` on every
   response, and a 5-per-minute per-operator limit on the CSV export.
-- **Fail closed.** Unknown roles, missing staff rows, unreachable gateway or a
+- **Fail closed.** Unknown roles, missing staff rows, an unreachable database or a
   stale cookie all resolve to a denial, never a degraded allow.
 
 ## Local development
@@ -69,9 +69,9 @@ npm run dev
 src/app/(auth)      sign-in, MFA challenge, lost-authenticator help
 src/app/(admin)     authenticated shell and admin routes
 src/lib/auth        claims → MFA status → staff identity → permission policy
-src/lib/gateway     the only path to privileged SQL (typed, audited, committed)
+src/lib/gateway     the only path to privileged SQL (session-scoped, audited, committed)
 src/lib/actions     guarded server-action wrapper (session, permission, zod) + moderation commands
-src/lib/data        typed read models, one function per gateway RPC
+src/lib/data        typed read models, one function per console RPC
 src/components/moderation   tables, filters, reason-required command dialogs
 src/components/platform     multi-field command forms, audit CSV export dialog
 src/proxy.ts        session refresh + coarse route guard

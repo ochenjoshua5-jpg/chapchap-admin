@@ -1,6 +1,6 @@
 1..106
 ok 1 - 022 RPC inventory
-ok 2 - gateway may execute every 022 RPC
+ok 2 - signed-in role may execute every 022 RPC
 ok 3 - anon cannot read the audit log
 ok 4 - anon cannot read analytics
 ok 5 - anon cannot list schools
@@ -55,7 +55,7 @@ ok 53 - the client cannot read the guideline author
 ok 54 - a student cannot publish a notice
 ok 55 - a moderator cannot list staff
 ok 56 - super admin archives a school
-ok 57 - an archived school hides its school-scoped notices
+ok 57 - archiving the school removes both notices the student could see before
 ok 58 - super admin restores the school
 ok 59 - super admin enables maintenance
 ok 60 - maintenance is on

@@ -66,6 +66,6 @@ the database test cannot drift apart silently.
 
 Ship the mobile change **before** the console publishes its first announcement, or
 students will see an empty feed while the console says the notice is live. The
-console pages read the same tables the app does (through the gateway role), so a
+console pages read the same tables the app does (through audited definer RPCs), so a
 notice published from `/admin/announcements` is indistinguishable from one the app
 would have to render.

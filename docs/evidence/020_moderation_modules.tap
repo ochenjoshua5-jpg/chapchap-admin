@@ -98,5 +98,5 @@ ok 96 - oversight audit lists exactly the private-data actions so far
 ok 97 - reading the audit is itself audited
 ok 98 - moderator-hidden message disappears for participants
 ok 99 - other messages remain
-ok 100 - gateway cannot delete audit rows
+ok 100 - a console session cannot delete audit rows
 ok 101 - owner delete blocked by the immutability trigger

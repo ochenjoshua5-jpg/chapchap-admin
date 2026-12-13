@@ -1,9 +1,8 @@
-1..8
+1..7
 ok 1 - identity RPC exists
 ok 2 - no PUBLIC execute
-ok 3 - gateway may execute
-ok 4 - mobile session may not execute
-ok 5 - mobile role denied directly
-ok 6 - non-staff identity returns null
-ok 7 - staff without TOTP AAL2 returns null
-ok 8 - verified staff gets role and schools
+ok 3 - signed-in session may execute
+ok 4 - non-staff session denied on a console command
+ok 5 - non-staff identity returns null
+ok 6 - staff without TOTP AAL2 returns null
+ok 7 - verified staff gets role and schools
