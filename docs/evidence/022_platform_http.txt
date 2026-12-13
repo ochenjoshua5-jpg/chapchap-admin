@@ -1,0 +1,103 @@
+ChapChap Command Centre — Phase 5 platform surfaces, HTTP evidence
+Generated 2026-12-12T19:07:05Z against a local PostgreSQL 17 cluster with the real mobile
+migrations 001–017 plus the proposed 018–022, and the Next.js dev server with CC_DEV_FIXTURES=1 (fixture sessions only,
+non-production) and CHAPCHAP_GATEWAY_PG=1 so the gateway role talks to that cluster. Every line below is a real HTTP call
+through the same server actions and read models the pages use. The harness route (/api/platform-probe) was deleted from the
+branch after this transcript was produced. No browser exists in this sandbox; see docs/evidence/README.md.
+
+1. Module pages (a role without the capability gets a 404, not a render)
+   page                 super_admin   admin moderator no session
+   /admin/schools             200     200       200        307
+   /admin/announcements         200     200       404        307
+   /admin/guidelines          200     200       404        307
+   /admin/staff               200     200       200        307
+   /admin/settings            200     404       404        307
+   /admin/maintenance         200     404       404        307
+   /admin/analytics           200     200       200        307
+   /admin/audit               200     200       404        307
+   /admin/access              200     200       200        307
+
+2. Read models: fixture claims → gateway role → Postgres re-authorises each call
+   schools        7 listed (0 archived)
+   settings       maintenance=False notice='' staff=5 guidelines=v1
+   staff          ['@fixture.1:super_admin', '@fixture.2:admin', '@fixture.3:moderator', '@sim.mod:moderator', '@sim.adm:admin']
+   guidelines     versions [1] (published=[True])
+   announcements  0 rows: []
+   analytics      window=30d posts=2 comments=0 registrations=9 likes=0/0 daily=31 buckets
+   audit          newest [('audit.read', '@fixture.2'), ('audit.read', '@fixture.1')]
+
+3. Staff-listing and audit reads are refused for a moderator (no network view)
+   moderator schools        ok
+   moderator staff          refused: forbidden
+   moderator guidelines     ok
+   moderator announcements  ok
+   moderator audit          refused: forbidden
+   moderator analytics      ok
+
+4. Commands that must be refused
+   admin        school-upsert   REFUSED  "You do not have permission to do that."
+   moderator    school-upsert   REFUSED  "You do not have permission to do that."
+   admin        staff           REFUSED  "You do not have permission to do that."
+   super_admin  staff           REFUSED  "Not permitted."
+   super_admin  staff           REFUSED  "A moderator needs at least one school."
+   super_admin  staff           REFUSED  "Only moderators are scoped to schools."
+   super_admin  school-code     REFUSED  "The expiry must be in the future."
+   super_admin  settings        REFUSED  "Check the highlighted fields."
+   super_admin  announce        REFUSED  "Check the highlighted fields."
+
+5. Commands that must apply, each writing exactly one audit row
+   super_admin  school-upsert   APPLIED  {"name": "Evidence Provisioned School"}
+   admin        announce        APPLIED  {"id": "a369fa1c-9cde-448d-84b8-eac25bf08227"}
+   super_admin  announce        APPLIED  {"id": "49fe9a85-9725-4232-be49-4cc9e84f8ada"}
+   super_admin  announce        APPLIED  {"id": "111687a4-c76b-4fa5-b5c0-7471dc429d19"}
+   super_admin  school-code     APPLIED  {"secret": "ea6f\u2026(one-time value, truncated in this transcript)", "expires": "2027-03-01T09:00:00.000Z"}
+   super_admin  school-archive  APPLIED  {"op": "archive"}
+   super_admin  school-archive  APPLIED  {"op": "restore"}
+   super_admin  guideline       APPLIED  {"version": 2}
+   super_admin  settings        APPLIED  {"maintenance": "on"}
+   super_admin  staff           APPLIED  {"target": "10000000-0000-4000-8000-000000000003", "role": "moderator"}
+
+6. Withdrawing a notice is reversible and audited (the row is kept, marked withdrawn)
+   super_admin  announce        APPLIED  {"id": "12e0fd89-b34d-4a9f-8174-d56f8628c9b3"}
+   super_admin  withdraw        APPLIED  {"target": "12e0fd89-b34d-4a9f-8174-d56f8628c9b3"}
+
+7. Audit viewer: the reads above are themselves rows, and the filters work
+   verbs   [('admin.access', 1), ('announcement', 5), ('audit.read', 4), ('guideline.publish', 1), ('maintenance', 1), ('school.archive', 1), ('school.code', 1), ('school.restore', 1), ('school.upsert', 1)]
+   actors  [('fixture.1', 'super_admin'), ('fixture.2', 'admin')]
+   row     2026-12-12T19:08:06 announcement       @fixture.1  'notice was superseded by the upgrade notice' hash=a794e0d5bc…
+   row     2026-12-12T19:08:06 announcement       @fixture.1  'draft notice for withdrawal test' hash=091d7c06ed…
+   row     2026-12-12T19:08:06 admin.access       @fixture.1  'keeping the reviewer scoped to one school' hash=881b7a9e5c…
+   row     2026-12-12T19:08:06 maintenance        @fixture.1  'scheduled upgrade window' hash=9dbc57e4ce…
+   row     2026-12-12T19:08:06 guideline.publish  @fixture.1  'term 1 published guidelines' hash=c76bada2d0…
+
+8. CSV export: three gates, then one audit row before the bytes
+   no reason            -> 400 A written reason of at least 8 characters is required to export.
+   moderator            -> 403 Your role cannot read the audit log.
+   reason under 8 chars -> 400 A written reason of at least 8 characters is required to export.
+   admin + reason       -> 200 text/csv; charset=utf-8 rows=16 exported_by=10000000-0000-4000-8000-000000000002
+   content-disposition  -> attachment; filename="chapchap-audit-2026-12-12T19-08-06-830Z.csv"
+   header               -> "id","occurred_at","actor_id","action","target_id","reason","before_state","after_state","row_hash"
+   formula-injection    -> reason cell '"\'=SUM(A1)+cmd|\' /C calc\'!A0"' (leading ' neutralises the formula)
+   16 data rows, every cell quoted and escaped
+
+9. After the export, the log contains the oversight rows themselves
+   verbs   [('admin.access', 1), ('announcement', 5), ('audit.export', 1), ('audit.read', 5), ('guideline.publish', 1), ('maintenance', 1), ('school.archive', 1), ('school.code', 1), ('school.restore', 1), ('school.upsert', 1)]
+   second export -> 200 rows=17
+
+10. Pages render the same data (spot check of the HTML, not a screenshot)
+   /admin/schools        200 contains 'Evidence Provisioned School': True
+   /admin/announcements  200 contains 'Upgrade window': True
+   /admin/guidelines     200 contains 'Report, do not retaliate': True
+   /admin/audit          200 contains 'audit.export': True
+   /admin/analytics      200 contains 'Genuine likes': True
+   /admin/settings       200 contains 'Read-only mode is active': True
+   /admin/staff          200 contains 'fixture.3': True
+   /admin/access         200 contains 'schools.manage': True
+
+Notes
+- CC_DEV_FIXTURES=1 is a non-production flag: it supplies a fixture identity only when no Supabase cookie exists, and
+  every request still crosses the gateway role and Postgres authorization. It is not Supabase Auth.
+- The 'student' identity (nonstaff) and the staff-without-TOTP identity (nomfa) are refused by the same session gate the
+  pages use: /api/platform-probe answered 401 for both.
+- Reasons and notice bodies are attacker-controlled text; the CSV quotes every cell and prefixes formula characters, as
+  the =SUM(A1) row above shows.

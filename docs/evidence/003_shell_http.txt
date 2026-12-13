@@ -1,0 +1,26 @@
+# Shell HTTP checks against the dev server (regenerated 2026-12-12T19:09:01Z)
+$ BASE_URL=http://127.0.0.1:3100 npm run verify:shell
+
+
+> chapchap-command-centre@0.1.0 verify:shell
+> node scripts/verify-shell.mjs
+
+ok   ordinary user (no staff row) (/admin -> 307)
+ok   staff without MFA (/admin -> 307)
+ok   verified admin (/admin -> 200)
+ok   verified moderator (/admin -> 200)
+ok   moderator cannot open staff module (/admin/staff -> 200)
+ok   moderator cannot open the audit log (/admin/audit -> 404)
+ok   moderator sees the school list without provisioning controls (/admin/schools -> 200)
+ok   moderator sidebar hides DM and staff modules (/admin -> 200)
+ok   admin is denied the super-admin maintenance module (/admin/maintenance -> 404)
+ok   admin can read the audit log but not change settings (/admin/settings -> 404)
+ok   admin can open the audit log (/admin/audit -> 200)
+ok   super admin can open maintenance (/admin/maintenance -> 200)
+ok   admin is denied the audit export without a reason (/admin/audit/export -> 400)
+ok   moderator is denied the audit export (/admin/audit/export?why=checking%20something -> 403)
+ok   no cookie on protected route (/admin -> 307)
+ok   health endpoint (/api/health -> 200)
+ok   design preview disabled (/design-preview -> 404)
+
+17/17 shell checks passed

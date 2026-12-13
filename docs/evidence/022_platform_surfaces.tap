@@ -1,0 +1,107 @@
+1..106
+ok 1 - 022 RPC inventory
+ok 2 - signed-in role may execute every 022 RPC
+ok 3 - anon cannot read the audit log
+ok 4 - anon cannot read analytics
+ok 5 - anon cannot list schools
+ok 6 - student JWT cannot read the audit log
+ok 7 - student JWT cannot list staff
+ok 8 - student JWT cannot list schools
+ok 9 - student JWT cannot read analytics
+ok 10 - no mobile table grant on staff tables
+ok 11 - no mobile column grant on staff tables
+ok 12 - super admin sees every school
+ok 13 - both fixture schools are listed
+ok 14 - school rows carry a student count
+ok 15 - super admin creates a school
+ok 16 - the new school appears in the inventory
+ok 17 - school rename is audited
+ok 18 - a blank school name is rejected
+ok 19 - an invalid suffix is rejected
+ok 20 - a school can be archived
+ok 21 - archive timestamp set
+ok 22 - a code rotation returns a secret
+ok 23 - the secret is 32 characters
+ok 24 - a null expiry revokes the code
+ok 25 - a past expiry is rejected
+ok 26 - an absurd expiry is rejected
+ok 27 - admin publishes a network notice
+ok 28 - the notice is listed as live
+ok 29 - admin publishes a school-scoped notice
+ok 30 - the scoped notice keeps its school
+ok 31 - a blank notice is rejected
+ok 32 - an oversized notice is rejected
+ok 33 - a notice can be withdrawn
+ok 34 - withdrawn notices are separable
+ok 35 - state=all shows both
+ok 36 - a notice carries a title and kind
+ok 37 - the title survives into the read model
+ok 38 - the kind survives into the read model
+ok 39 - an unknown kind is rejected
+ok 40 - publishing creates version 2
+ok 41 - both guideline versions are listed
+ok 42 - settings report the published version
+ok 43 - blank guidelines are rejected
+ok 44 - a moderator cannot publish guidelines
+ok 45 - a moderator cannot toggle maintenance
+ok 46 - a moderator cannot create a school
+ok 47 - a draft version can be saved without publishing
+ok 48 - a student reads the notices for their school
+ok 49 - a student reads only the published guidelines (2 of 3 versions)
+ok 50 - the client cannot read the published flag (only published rows are granted)
+ok 51 - the client cannot read who published a notice
+ok 52 - select * is refused: the grant is column-scoped
+ok 53 - the client cannot read the guideline author
+ok 54 - a student cannot publish a notice
+ok 55 - a moderator cannot list staff
+ok 56 - super admin archives a school
+ok 57 - archiving the school removes both notices the student could see before
+ok 58 - super admin restores the school
+ok 59 - super admin enables maintenance
+ok 60 - maintenance is on
+ok 61 - maintenance can be turned off
+ok 62 - maintenance is off
+ok 63 - staff list is visible to a super admin
+ok 64 - the current user is marked
+ok 65 - a student can be promoted to moderator
+ok 66 - the moderator scope is stored and shown
+ok 67 - a moderator needs a school
+ok 68 - a non-moderator cannot hold a school scope
+ok 69 - the last super admin cannot demote themselves
+ok 70 - an unknown school is rejected
+ok 71 - a moderator can be deactivated
+ok 72 - deactivation persisted
+ok 73 - analytics posts = raw visible root-post count
+ok 74 - analytics comments = raw visible comment count
+ok 75 - analytics registrations = raw profile count
+ok 76 - analytics follows = raw follow count
+ok 77 - analytics reposts = raw repost count on visible posts
+ok 78 - analytics likes = raw like count on visible posts
+ok 79 - genuine likes exclude the author liking their own post (3 likes, 2 genuine)
+ok 80 - exactly one self-like is filtered out
+ok 81 - per-school registrations sum to the total
+ok 82 - the daily series covers the whole 30-day window plus today
+ok 83 - daily posts sum to the raw count
+ok 84 - the window is echoed back
+ok 85 - a school filter narrows to one school
+ok 86 - school-scoped registrations equal the raw per-school count
+ok 87 - the window is clamped to at least one day
+ok 88 - the window is clamped to at most one year
+ok 89 - a moderator cannot read network-wide analytics
+ok 90 - a moderator reads their own school
+ok 91 - a moderator cannot read another school
+ok 92 - audit rows carry a chain hash
+ok 93 - the action filter matches a raw count
+ok 94 - the actor filter matches a raw count
+ok 95 - free-text search matches a raw count
+ok 96 - facets list the verbs
+ok 97 - the export count equals the raw audit count at export time
+ok 98 - the export declares its columns
+ok 99 - each of the four activity-log reads is audited
+ok 100 - both exports are audited
+ok 101 - an unreasoned export falls back to a stated reason and is still logged
+ok 102 - every row links to the previous row hash
+ok 103 - every row hash recomputes from its content
+ok 104 - no row is outside the chain
+ok 105 - hashes are unique
+ok 106 - the platform verbs are all present in the log

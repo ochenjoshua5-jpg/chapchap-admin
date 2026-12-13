@@ -1,0 +1,22 @@
+=== Ban enforcement at the API boundary (in-sandbox replay of the Playwright acceptance test)
+Browser unavailable in this sandbox (see docs/evidence/README.md); this script issues the same
+three requests the committed Playwright spec makes, as the same Postgres roles and JWT claims.
+
+[1] before the ban - student session
+    select own profile                -> rows: 1
+    own posts visible                 -> rows: 2
+
+[2] the dashboard ban
+    moderator attempts a ban          -> DENIED: admin access denied
+    admin bans the account            -> applied
+    audit row                         -> profile.ban 36000000-0000-4000-8000-000000000001 (evidence: replay of the dashboard ban)
+
+[3] after the ban - the same student session
+    select own profile                -> rows: 0
+    write                             -> DENIED: new row violates row-level security policy "cc_insert" for table "chapchap_posts"
+    own posts visible                 -> rows: 0
+
+[4] a different student can still read their own world
+    other student sees own profile    -> rows: 1
+
+RESULT: ban -> writes refused by RLS, posts and profile gone, no collateral damage.

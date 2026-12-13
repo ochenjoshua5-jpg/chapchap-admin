@@ -1,0 +1,43 @@
+# Supabase CLI project config for the CI database job.
+#
+# `supabase test db` runs every file in supabase/tests/ against a database built by
+# `supabase start`, which applies everything in supabase/migrations/ in lexical
+# order. CI assembles that directory: 001-017 from the pinned mobile repository and
+# 018-027 from db/proposed/. This repository never vendors a second copy that could
+# drift from the reviewed migrations.
+project_id = "chapchap-ci"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = false
+
+[storage]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000"]
+jwt_expiry = 3600
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false

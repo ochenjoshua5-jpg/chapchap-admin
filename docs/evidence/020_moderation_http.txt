@@ -1,0 +1,294 @@
+ChapChap Command Centre — Phase 4 moderation modules, HTTP evidence
+Generated 2026-12-12T16:33:14Z against a local PostgreSQL 17 cluster with migrations 002–021 applied,
+the Next.js dev server (the fixture gate deliberately refuses production builds), CC_DEV_FIXTURES=1 (fixture sessions only,
+non-production) and CHAPCHAP_GATEWAY_PG=1 so the gateway role talks to that cluster.
+No browser exists in this sandbox; the committed Playwright spec (tests/e2e/moderation.spec.ts) is the
+equivalent run on a machine that has one. See docs/evidence/README.md.
+
+1. Module pages render (a role that may not read a module gets a bounded message, not a crash)
+   admin     GET /admin/users -> 200
+   admin     GET /admin/posts -> 200
+   admin     GET /admin/media -> 200
+   admin     GET /admin/reports -> 200
+   admin     GET /admin/messages -> 200
+   admin     GET /admin/messages/audit -> 200
+   moderator GET /admin/messages    -> 200 : Only admins and super admins can review private messages.
+   moderator GET /admin/media       -> 200 : Only admins can browse the media library.
+   no session GET /admin/users      -> 307 (proxy redirects to /login)
+
+2. Read models: fixture claims -> gateway role -> Postgres re-authorises every call
+   admin:
+{
+    "role": "admin",
+    "users": [
+        "@sim.adm:Sim School",
+        "@sim.mod:Sim School",
+        "@sim.other:Sim School",
+        "@sim.stu:Sim School"
+    ],
+    "posts": [
+        "student post two",
+        "student post one"
+    ],
+    "reports": [
+        "sim harassment"
+    ],
+    "media": [],
+    "conversations": [
+        "sim.stu-sim.other"
+    ],
+    "user_detail": {
+        "handle": "sim.stu",
+        "audit": []
+    },
+    "post_detail": {
+        "body": "student post one",
+        "author": "sim.stu",
+        "media": 0
+    },
+    "report_detail": {
+        "reason": "sim harassment",
+        "appeals": 0
+    }
+}
+   moderator (global-only reads refused):
+{
+    "role": "moderator",
+    "users": [
+        "@sim.adm:Sim School",
+        "@sim.mod:Sim School",
+        "@sim.other:Sim School",
+        "@sim.stu:Sim School"
+    ],
+    "posts": [
+        "student post two",
+        "student post one"
+    ],
+    "reports": [
+        "sim harassment"
+    ],
+    "media": {
+        "error": "forbidden"
+    },
+    "conversations": {
+        "error": "forbidden"
+    },
+    "user_detail": {
+        "handle": "sim.stu",
+        "audit": []
+    },
+    "post_detail": {
+        "body": "student post one",
+        "author": "sim.stu",
+        "media": 0
+    },
+    "report_detail": {
+        "reason": "sim harassment",
+        "appeals": 0
+    }
+}
+
+3. Commands: each attempt is the exact gateway call the server action makes. The admin run applies them.
+   moderator first (global powers must be refused):
+{
+    "role": "moderator",
+    "op": "probe",
+    "ban": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "unban": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "clear_warning": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "delete_post": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "hide_message": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "conversations": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "media_library": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "oversight_audit": {
+        "ok": false,
+        "code": "forbidden",
+        "detail": "admin access denied"
+    },
+    "empty_reason": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "reason required (1\u2013500 characters)"
+    },
+    "suspension_without_expiry": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "future expiry required"
+    },
+    "resolve_without_response": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "response required"
+    },
+    "unknown_profile": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "query returned no rows"
+    }
+}
+   admin:
+{
+    "role": "admin",
+    "op": "probe",
+    "ban": {
+        "ok": true,
+        "result": ""
+    },
+    "unban": {
+        "ok": true,
+        "result": ""
+    },
+    "clear_warning": {
+        "ok": true,
+        "result": ""
+    },
+    "delete_post": {
+        "ok": true,
+        "result": ""
+    },
+    "hide_message": {
+        "ok": true,
+        "result": ""
+    },
+    "conversations": {
+        "ok": true,
+        "result": {
+            "next": null,
+            "items": [
+                {
+                    "id": "34000000-0000-4000-8000-0000000000c1",
+                    "rev": 1,
+                    "handle_a": "sim.stu",
+                    "handle_b": "sim.other",
+                    "member_a": "34000000-0000-4000-8000-000000000001",
+                    "member_b": "34000000-0000-4000-8000-000000000002",
+                    "school_id": "34000000-0000-4000-8000-00000000000a",
+                    "updated_at": "2026-12-12T16:33:14.292825+00:00",
+                    "school_name": "Sim School",
+                    "hidden_count": 0,
+                    "message_count": 1,
+                    "flagged_senders": 0
+                }
+            ],
+            "page_size": 5
+        }
+    },
+    "media_library": {
+        "ok": true,
+        "result": {
+            "next": null,
+            "items": [],
+            "page_size": 5
+        }
+    },
+    "oversight_audit": {
+        "ok": true,
+        "result": [
+            {
+                "id": "6a5069f6-3459-4dba-997a-6a2db6fde590",
+                "action": "dm.message.hide",
+                "reason": "evidence run: probe",
+                "actor_id": "10000000-0000-4000-8000-000000000002",
+                "target_id": "34000000-0000-4000-8000-0000000000d1",
+                "actor_role": "admin",
+                "after_state": {
+                    "rev": 1,
+                    "convo_id": "34000000-0000-4000-8000-0000000000c1",
+                    "sender_id": "34000000-0000-4000-8000-000000000001",
+                    "moderator_hidden_at": "2026-12-12T16:33:50.959263+00:00",
+                    "moderator_deleted_at": null
+                },
+                "occurred_at": "2026-12-12T16:33:50.973431+00:00"
+            }
+        ]
+    },
+    "empty_reason": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "reason required (1\u2013500 characters)"
+    },
+    "suspension_without_expiry": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "future expiry required"
+    },
+    "resolve_without_response": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "response required"
+    },
+    "unknown_profile": {
+        "ok": false,
+        "code": "invalid",
+        "detail": "query returned no rows"
+    }
+}
+
+4. Message oversight: no private read without a written reason
+   (a) page without why= : State your reason before reading
+   (b) page with why=    : message text occurrences 1, notice "Access is logged"
+   (c) evidence export with why=:
+       ChapChap Command Centre — private-message evidence export
+       exported_by: 10000000-0000-4000-8000-000000000002 (admin)
+       reason: http evidence export
+       conversation: 34000000-0000-4000-8000-0000000000c1
+       generated: 2026-12-12T16:33:51.511Z
+       This export is recorded in the append-only audit log as dm.export.
+       
+   (d) export refusals: no session -> 401, moderator -> 403, admin with no reason -> 400
+   (e) oversight audit page shows who read what:
+             2 dm.conversation
+             1 dm.export
+             1 dm.message.hide
+             2 dm.read
+
+5. State after the run, read with the migration owner (not the gateway)
+   audit verbs recorded:
+      dm.audit.read      3
+      dm.conversation    2
+      dm.export          1
+      dm.message.hide    1
+      dm.read            2
+      post.delete        1
+      profile.ban        1
+      profile.clear_warning 1
+      profile.unban      1
+   newest decisions:
+      dm.message.hide  34000000-0000-4000-8000-0000000000d1  evidence run: probe
+      profile.ban      34000000-0000-4000-8000-000000000001  evidence run: probe
+   student flags (banned,blocked): (False, False)
+   hidden posts: 0
+   hidden messages: 1
+   report: ('open', None)
+
+6. The audit log is append-only even for the migration owner
+   update   -> REFUSED: immutable audit log
+   delete   -> REFUSED: immutable audit log

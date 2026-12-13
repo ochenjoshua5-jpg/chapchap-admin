@@ -1,0 +1,203 @@
+1..202
+ok 1 - inventory covers every console RPC
+ok 2 - every console RPC is executable by a signed-in session (and gated inside)
+ok 3 - no console RPC is executable by anon
+ok 4 - every console RPC pins search_path
+ok 5 - search_path is exactly the empty string, not a user-writable schema
+ok 6 - no gateway database role exists any more: authorization is per-session, not per-role
+ok 7 - anon denied: chapchap_admin_access
+ok 8 - anon denied: chapchap_admin_analytics
+ok 9 - anon denied: chapchap_admin_announcement
+ok 10 - anon denied: chapchap_admin_announcements
+ok 11 - anon denied: chapchap_admin_audit
+ok 12 - anon denied: chapchap_admin_audit_export
+ok 13 - anon denied: chapchap_admin_audit_facets
+ok 14 - anon denied: chapchap_admin_audit_probe
+ok 15 - anon denied: chapchap_admin_blobs
+ok 16 - anon denied: chapchap_admin_case
+ok 17 - anon denied: chapchap_admin_conversation
+ok 18 - anon denied: chapchap_admin_conversation_participants
+ok 19 - anon denied: chapchap_admin_conversations
+ok 20 - anon denied: chapchap_admin_dm
+ok 21 - anon denied: chapchap_admin_dm_export
+ok 22 - anon denied: chapchap_admin_guideline_publish
+ok 23 - anon denied: chapchap_admin_guidelines
+ok 24 - anon denied: chapchap_admin_maintenance
+ok 25 - anon denied: chapchap_admin_media
+ok 26 - anon denied: chapchap_admin_message
+ok 27 - anon denied: chapchap_admin_oversight_audit
+ok 28 - anon denied: chapchap_admin_post
+ok 29 - anon denied: chapchap_admin_post_detail
+ok 30 - anon denied: chapchap_admin_posts
+ok 31 - anon denied: chapchap_admin_profile
+ok 32 - anon denied: chapchap_admin_profile_edit
+ok 33 - anon denied: chapchap_admin_report
+ok 34 - anon denied: chapchap_admin_report_assign
+ok 35 - anon denied: chapchap_admin_reports
+ok 36 - anon denied: chapchap_admin_school_archive
+ok 37 - anon denied: chapchap_admin_school_code
+ok 38 - anon denied: chapchap_admin_school_upsert
+ok 39 - anon denied: chapchap_admin_schools_list
+ok 40 - anon denied: chapchap_admin_settings
+ok 41 - anon denied: chapchap_admin_settings_update
+ok 42 - anon denied: chapchap_admin_staff_list
+ok 43 - anon denied: chapchap_admin_staff_set
+ok 44 - anon denied: chapchap_admin_user
+ok 45 - anon denied: chapchap_admin_users
+ok 46 - anon denied: chapchap_admin_whoami
+ok 47 - student denied: chapchap_admin_access
+ok 48 - student denied: chapchap_admin_analytics
+ok 49 - student denied: chapchap_admin_announcement
+ok 50 - student denied: chapchap_admin_announcements
+ok 51 - student denied: chapchap_admin_audit
+ok 52 - student denied: chapchap_admin_audit_export
+ok 53 - student denied: chapchap_admin_audit_facets
+ok 54 - student denied: chapchap_admin_audit_probe
+ok 55 - student denied: chapchap_admin_blobs
+ok 56 - student denied: chapchap_admin_case
+ok 57 - student denied: chapchap_admin_conversation
+ok 58 - student denied: chapchap_admin_conversation_participants
+ok 59 - student denied: chapchap_admin_conversations
+ok 60 - student denied: chapchap_admin_dm
+ok 61 - student denied: chapchap_admin_dm_export
+ok 62 - student denied: chapchap_admin_guideline_publish
+ok 63 - student denied: chapchap_admin_guidelines
+ok 64 - student denied: chapchap_admin_maintenance
+ok 65 - student denied: chapchap_admin_media
+ok 66 - student denied: chapchap_admin_message
+ok 67 - student denied: chapchap_admin_oversight_audit
+ok 68 - student denied: chapchap_admin_post
+ok 69 - student denied: chapchap_admin_post_detail
+ok 70 - student denied: chapchap_admin_posts
+ok 71 - student denied: chapchap_admin_profile
+ok 72 - student denied: chapchap_admin_profile_edit
+ok 73 - student denied: chapchap_admin_report
+ok 74 - student denied: chapchap_admin_report_assign
+ok 75 - student denied: chapchap_admin_reports
+ok 76 - student denied: chapchap_admin_school_archive
+ok 77 - student denied: chapchap_admin_school_code
+ok 78 - student denied: chapchap_admin_school_upsert
+ok 79 - student denied: chapchap_admin_schools_list
+ok 80 - student denied: chapchap_admin_settings
+ok 81 - student denied: chapchap_admin_settings_update
+ok 82 - student denied: chapchap_admin_staff_list
+ok 83 - student denied: chapchap_admin_staff_set
+ok 84 - student denied: chapchap_admin_user
+ok 85 - student denied: chapchap_admin_users
+ok 86 - a student gets no identity object
+ok 87 - aal1 admin denied: chapchap_admin_access
+ok 88 - aal1 admin denied: chapchap_admin_analytics
+ok 89 - aal1 admin denied: chapchap_admin_announcement
+ok 90 - aal1 admin denied: chapchap_admin_announcements
+ok 91 - aal1 admin denied: chapchap_admin_audit
+ok 92 - aal1 admin denied: chapchap_admin_audit_export
+ok 93 - aal1 admin denied: chapchap_admin_audit_facets
+ok 94 - aal1 admin denied: chapchap_admin_audit_probe
+ok 95 - aal1 admin denied: chapchap_admin_blobs
+ok 96 - aal1 admin denied: chapchap_admin_case
+ok 97 - aal1 admin denied: chapchap_admin_conversation
+ok 98 - aal1 admin denied: chapchap_admin_conversation_participants
+ok 99 - aal1 admin denied: chapchap_admin_conversations
+ok 100 - aal1 admin denied: chapchap_admin_dm
+ok 101 - aal1 admin denied: chapchap_admin_dm_export
+ok 102 - aal1 admin denied: chapchap_admin_guideline_publish
+ok 103 - aal1 admin denied: chapchap_admin_guidelines
+ok 104 - aal1 admin denied: chapchap_admin_maintenance
+ok 105 - aal1 admin denied: chapchap_admin_media
+ok 106 - aal1 admin denied: chapchap_admin_message
+ok 107 - aal1 admin denied: chapchap_admin_oversight_audit
+ok 108 - aal1 admin denied: chapchap_admin_post
+ok 109 - aal1 admin denied: chapchap_admin_post_detail
+ok 110 - aal1 admin denied: chapchap_admin_posts
+ok 111 - aal1 admin denied: chapchap_admin_profile
+ok 112 - aal1 admin denied: chapchap_admin_profile_edit
+ok 113 - aal1 admin denied: chapchap_admin_report
+ok 114 - aal1 admin denied: chapchap_admin_report_assign
+ok 115 - aal1 admin denied: chapchap_admin_reports
+ok 116 - aal1 admin denied: chapchap_admin_school_archive
+ok 117 - aal1 admin denied: chapchap_admin_school_code
+ok 118 - aal1 admin denied: chapchap_admin_school_upsert
+ok 119 - aal1 admin denied: chapchap_admin_schools_list
+ok 120 - aal1 admin denied: chapchap_admin_settings
+ok 121 - aal1 admin denied: chapchap_admin_settings_update
+ok 122 - aal1 admin denied: chapchap_admin_staff_list
+ok 123 - aal1 admin denied: chapchap_admin_staff_set
+ok 124 - aal1 admin denied: chapchap_admin_user
+ok 125 - aal1 admin denied: chapchap_admin_users
+ok 126 - aal1 admin gets no identity object
+ok 127 - deactivated admin denied: chapchap_admin_access
+ok 128 - deactivated admin denied: chapchap_admin_analytics
+ok 129 - deactivated admin denied: chapchap_admin_announcement
+ok 130 - deactivated admin denied: chapchap_admin_announcements
+ok 131 - deactivated admin denied: chapchap_admin_audit
+ok 132 - deactivated admin denied: chapchap_admin_audit_export
+ok 133 - deactivated admin denied: chapchap_admin_audit_facets
+ok 134 - deactivated admin denied: chapchap_admin_audit_probe
+ok 135 - deactivated admin denied: chapchap_admin_blobs
+ok 136 - deactivated admin denied: chapchap_admin_case
+ok 137 - deactivated admin denied: chapchap_admin_conversation
+ok 138 - deactivated admin denied: chapchap_admin_conversation_participants
+ok 139 - deactivated admin denied: chapchap_admin_conversations
+ok 140 - deactivated admin denied: chapchap_admin_dm
+ok 141 - deactivated admin denied: chapchap_admin_dm_export
+ok 142 - deactivated admin denied: chapchap_admin_guideline_publish
+ok 143 - deactivated admin denied: chapchap_admin_guidelines
+ok 144 - deactivated admin denied: chapchap_admin_maintenance
+ok 145 - deactivated admin denied: chapchap_admin_media
+ok 146 - deactivated admin denied: chapchap_admin_message
+ok 147 - deactivated admin denied: chapchap_admin_oversight_audit
+ok 148 - deactivated admin denied: chapchap_admin_post
+ok 149 - deactivated admin denied: chapchap_admin_post_detail
+ok 150 - deactivated admin denied: chapchap_admin_posts
+ok 151 - deactivated admin denied: chapchap_admin_profile
+ok 152 - deactivated admin denied: chapchap_admin_profile_edit
+ok 153 - deactivated admin denied: chapchap_admin_report
+ok 154 - deactivated admin denied: chapchap_admin_report_assign
+ok 155 - deactivated admin denied: chapchap_admin_reports
+ok 156 - deactivated admin denied: chapchap_admin_school_archive
+ok 157 - deactivated admin denied: chapchap_admin_school_code
+ok 158 - deactivated admin denied: chapchap_admin_school_upsert
+ok 159 - deactivated admin denied: chapchap_admin_schools_list
+ok 160 - deactivated admin denied: chapchap_admin_settings
+ok 161 - deactivated admin denied: chapchap_admin_settings_update
+ok 162 - deactivated admin denied: chapchap_admin_staff_list
+ok 163 - deactivated admin denied: chapchap_admin_staff_set
+ok 164 - deactivated admin denied: chapchap_admin_user
+ok 165 - deactivated admin denied: chapchap_admin_users
+ok 166 - a deactivated admin gets no identity object
+ok 167 - an anonymous identity never passes the staff gate, whatever its aal
+ok 168 - out-of-scope moderator denied: profile warn
+ok 169 - out-of-scope moderator denied: profile ban
+ok 170 - out-of-scope moderator denied: user detail
+ok 171 - out-of-scope moderator denied: post hide
+ok 172 - out-of-scope moderator denied: post detail
+ok 173 - out-of-scope moderator denied: case decision
+ok 174 - out-of-scope moderator denied: report detail
+ok 175 - out-of-scope moderator denied: report assignment
+ok 176 - moderator denied: private message read
+ok 177 - moderator denied: private message export
+ok 178 - moderator denied: staff provisioning
+ok 179 - moderator denied: maintenance mode
+ok 180 - in-scope moderator may warn inside their own school
+ok 181 - in-scope moderator may hide a post inside their own school
+ok 182 - post.unhide ran
+ok 183 - settings update ran
+ok 184 - guideline publish ran
+ok 185 - announcement ran
+ok 186 - dm.read ran
+ok 187 - dm.conversation ran
+ok 188 - dm.export ran
+ok 189 - oversight audit ran
+ok 190 - exactly one row for post.unhide
+ok 191 - exactly one row for a settings change (logged as maintenance, the same verb 018 uses)
+ok 192 - exactly one row for guideline.publish
+ok 193 - exactly one row for announcement
+ok 194 - exactly one row for a DM read
+ok 195 - exactly one row for private conversation metadata
+ok 196 - exactly one row for a DM export
+ok 197 - reading the oversight log is audited
+ok 198 - every audit row names its actor
+ok 199 - every audit row carries a reason
+ok 200 - no audit row copies message bodies (ids only)
+ok 201 - no duplicated audit rows
+ok 202 - every row is hash-chained (022)

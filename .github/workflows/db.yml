@@ -1,0 +1,121 @@
+name: database
+
+# Proves the migrations and the pgTAP suite without any hosted project and without
+# trusting a laptop: a disposable Supabase stack is started from the CLI image, the
+# migrations are applied in order, and every suite in supabase/tests/ runs.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "db/**"
+      - "supabase/**"
+      - ".github/workflows/db.yml"
+  pull_request:
+    paths:
+      - "db/**"
+      - "supabase/**"
+      - ".github/workflows/db.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgtap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (the Supabase image is large)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          df -h /
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Assemble the migration directory
+        # 001-017 are vendored (see supabase/migrations/README.md); 018-022 and the
+        # pgTAP suites are copied from their reviewed homes so db/ stays canonical.
+        run: |
+          set -euo pipefail
+          mkdir -p supabase/migrations supabase/tests
+          for f in db/proposed/0*.sql; do
+            cp "$f" "supabase/migrations/$(basename "$f")"
+          done
+          for f in db/tests/0*.sql; do
+            cp "$f" "supabase/tests/$(basename "$f")"
+          done
+          ls -1 supabase/migrations
+          echo "---"
+          ls -1 supabase/tests
+
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Ensure pgTAP is installed for the test run
+        # The suites call plan()/throws_ok() unqualified and set search_path to
+        # public,extensions, so pgtap must live in `extensions`. Local images ship
+        # it disabled; enabling it here keeps the migration set untouched.
+        run: |
+          docker exec supabase_db_chapchap-ci psql -U postgres -d postgres \
+            -c "create extension if not exists pgtap with schema extensions;"
+          docker exec supabase_db_chapchap-ci psql -U postgres -d postgres \
+            -c "select pgtap_version();"
+
+      - name: Show migration state
+        run: |
+          supabase migration list --local || true
+          supabase db lint --local --level warning || true
+
+      - name: Run pgTAP suites
+        run: supabase test db
+
+      - name: Assert every assertion ran
+        # `supabase test db` fails on a `not ok`, but a suite that dies early only
+        # prints "planned N but ran M". Re-run each file directly, require its TAP
+        # output to match the expected total exactly, and publish the totals so a
+        # green run is self-describing rather than a claim.
+        run: |
+          set -euo pipefail
+          expected="018_command_centre.sql:92 019_staff_identity.sql:7 020_moderation_modules.sql:101 021_enforcement_probe.sql:6 022_platform_surfaces.sql:106 024_authorization_matrix.sql:202"
+          total=0
+          summary=""
+          for pair in $expected; do
+            file="supabase/tests/${pair%%:*}"
+            want="${pair##*:}"
+            out="$(docker exec -i supabase_db_chapchap-ci psql -U postgres -d postgres -X -q -t -A -f - < "$file")"
+            if grep -q '^not ok' <<<"$out"; then
+              echo "FAILED assertions in $file:"; grep -A3 '^not ok' <<<"$out"; exit 1
+            fi
+            got="$(grep -c '^ok ' <<<"$out" || true)"
+            if [ "$got" != "$want" ]; then
+              echo "::error file=$file::$got assertions ran, $want expected"
+              tail -20 <<<"$out"
+              exit 1
+            fi
+            echo "$file: $got/$want ok"
+            summary="${summary}| \`${pair%%:*}\` | $got | $want |\n"
+            total=$((total + got))
+          done
+          echo "total assertions: $total"
+          {
+            echo "### pgTAP: $total assertions, 0 failures"
+            echo ""
+            echo "| suite | ok | planned |"
+            echo "|---|---|---|"
+            echo -e "$summary"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Dump logs on failure
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs supabase_db_chapchap-ci --tail 200 || true
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup

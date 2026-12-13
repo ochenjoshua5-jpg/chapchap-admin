@@ -1,0 +1,7 @@
+1..6
+ok 1 - probe audit RPC exists
+ok 2 - anonymous visitors cannot write probe results
+ok 3 - a signed-in console session may record probe results
+ok 4 - scoped staff records a probe
+ok 5 - a null result is rejected
+ok 6 - probe outcome stored as evidence

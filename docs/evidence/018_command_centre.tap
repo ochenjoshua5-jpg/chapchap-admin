@@ -1,0 +1,93 @@
+1..92
+ok 1 - admin RPC inventory
+ok 2 - anon denied: chapchap_admin_access
+ok 3 - anon denied: chapchap_admin_announcement
+ok 4 - anon denied: chapchap_admin_case
+ok 5 - anon denied: chapchap_admin_dm
+ok 6 - anon denied: chapchap_admin_maintenance
+ok 7 - anon denied: chapchap_admin_post
+ok 8 - anon denied: chapchap_admin_profile
+ok 9 - anon denied: chapchap_admin_school_code
+ok 10 - student JWT denied: chapchap_admin_access
+ok 11 - student JWT denied: chapchap_admin_announcement
+ok 12 - student JWT denied: chapchap_admin_case
+ok 13 - student JWT denied: chapchap_admin_dm
+ok 14 - student JWT denied: chapchap_admin_maintenance
+ok 15 - student JWT denied: chapchap_admin_post
+ok 16 - student JWT denied: chapchap_admin_profile
+ok 17 - student JWT denied: chapchap_admin_school_code
+ok 18 - mobile wildcard remains readable
+ok 19 - network reads before moderation
+ok 20 - media initially visible
+ok 21 - permitted mobile profile update
+ok 22 - no direct moderation write
+ok 23 - no physical post deletion
+ok 24 - authenticated session rejects a student: chapchap_admin_access
+ok 25 - authenticated session rejects a student: chapchap_admin_announcement
+ok 26 - authenticated session rejects a student: chapchap_admin_case
+ok 27 - authenticated session rejects a student: chapchap_admin_dm
+ok 28 - authenticated session rejects a student: chapchap_admin_maintenance
+ok 29 - authenticated session rejects a student: chapchap_admin_post
+ok 30 - authenticated session rejects a student: chapchap_admin_profile
+ok 31 - authenticated session rejects a student: chapchap_admin_school_code
+ok 32 - authenticated session rejects a missing identity: chapchap_admin_access
+ok 33 - authenticated session rejects a missing identity: chapchap_admin_announcement
+ok 34 - authenticated session rejects a missing identity: chapchap_admin_case
+ok 35 - authenticated session rejects a missing identity: chapchap_admin_dm
+ok 36 - authenticated session rejects a missing identity: chapchap_admin_maintenance
+ok 37 - authenticated session rejects a missing identity: chapchap_admin_post
+ok 38 - authenticated session rejects a missing identity: chapchap_admin_profile
+ok 39 - authenticated session rejects a missing identity: chapchap_admin_school_code
+ok 40 - row-level security hides every conversation from a staff session that is not a participant
+ok 41 - a console session cannot write chat rows directly (only through the guarded definer path)
+ok 42 - a console session cannot update log
+ok 43 - a console session cannot delete log
+ok 44 - a console session cannot truncate log
+ok 45 - super admin without MFA denied
+ok 46 - anonymous identity with AAL2 denied
+ok 47 - cross-school profile denied
+ok 48 - cross-school post denied
+ok 49 - mixed-school report denied
+ok 50 - moderator DM denied
+ok 51 - moderator cannot impose long suspension
+ok 52 - moderator cannot self-promote
+ok 53 - own school moderation allowed
+ok 54 - ordinary participant still sees own chat
+ok 55 - active profile edit persisted
+ok 56 - hidden post disappears
+ok 57 - hidden CID media disappears
+ok 58 - cannot like hidden post
+ok 59 - global admin DM read
+ok 60 - blank DM reason rejected
+ok 61 - one DM read logged before next action
+ok 62 - publish notice
+ok 63 - banned post denied
+ok 64 - banned preferences denied
+ok 65 - banned notification denied
+ok 66 - banned definer chat write denied
+ok 67 - banned like denied
+ok 68 - banned report denied
+ok 69 - banned profile update changes no rows
+ok 70 - banned account sees no posts
+ok 71 - suspended send denied
+ok 72 - suspended post denied
+ok 73 - deleted post and banned content disappear; suspension permits reads
+ok 74 - banned profile invisible
+ok 75 - reporter can appeal closed case
+ok 76 - super admin DM read
+ok 77 - maintenance denies definer chat send
+ok 78 - maintenance denies active user writes
+ok 79 - immutability trigger stops accidental owner deletion
+ok 80 - universal seed retired
+ok 81 - legacy enrollment returns mobile profile
+ok 82 - unsanctioned write allowed
+ok 83 - one-time secret works with 016
+ok 84 - revoke returns no plaintext
+ok 85 - revoked code no longer valid
+ok 86 - no code material logged
+ok 87 - no DM bodies logged
+ok 88 - audit failure aborts change
+ok 89 - no partially applied warning
+ok 90 - audit failure prevents DM return
+ok 91 - audit captures actor, target, before, after and time
+ok 92 - exactly one audit per successful action including repeated reads, none for denied commands
