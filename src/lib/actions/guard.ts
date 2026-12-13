@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { can, isStaffRole, type Permission, type StaffIdentity, type StaffRole } from "@/lib/auth/policy";
 import { getSessionState } from "@/lib/auth/session";
-import { GatewayError, type GatewayClaims } from "@/lib/gateway/client";
+import { AdminRpcError } from "@/lib/gateway/client";
 import type { VerifiedClaims } from "@/lib/auth/claims";
 import { actionError, actionOk, fieldErrors, type ActionResult } from "@/lib/actions/result";
 
@@ -13,18 +13,18 @@ import { actionError, actionOk, fieldErrors, type ActionResult } from "@/lib/act
  *
  * Order matters and is identical for all actions:
  *   1. re-verify the session (signature + Auth server), never trust the caller;
- *   2. require TOTP AAL2 staff identity from Postgres;
+ *   2. require TOTP AAL2 staff identity from Postgres (`chapchap_admin_whoami`);
  *   3. require the static permission for this role;
  *   4. validate the payload with zod;
- *   5. run the handler (which calls one gateway RPC that authorizes *again*).
+ *   5. run the handler, which calls one console RPC that authorizes *again*
+ *      inside Postgres from the same session.
  *
- * The returned `claims` are the verified ones; handlers must forward these to
- * Postgres and never accept identity from the request body.
+ * Identity never travels through the request body: the RPC reads `auth.uid()`
+ * from the caller's own Supabase session.
  */
 
 export type ActionContext = {
   identity: StaffIdentity;
-  claims: GatewayClaims;
   /** Narrow a moderator to a school before touching it. */
   requireSchool: (schoolId: string | null | undefined) => void;
 };
@@ -60,7 +60,7 @@ export function guardedAction<TSchema extends z.ZodType, T>(options: {
       return actionError("unavailable", "The command centre is temporarily unavailable.");
     }
 
-    const { identity, claims } = session;
+    const { identity } = session;
     if (!can(identity.role, options.permission) || (options.roles && !options.roles.includes(identity.role))) {
       return actionError("forbidden", "You do not have permission to do that.");
     }
@@ -72,7 +72,6 @@ export function guardedAction<TSchema extends z.ZodType, T>(options: {
 
     const ctx: ActionContext = {
       identity,
-      claims: claims as GatewayClaims,
       requireSchool: (schoolId) => {
         if (identity.role !== "moderator") return;
         const schools = schoolId ? [schoolId] : [];
@@ -88,7 +87,7 @@ export function guardedAction<TSchema extends z.ZodType, T>(options: {
       if (error instanceof ActionDenied) {
         return actionError(error.code === "conflict" ? "conflict" : error.code === "internal" ? "internal" : "forbidden", error.message);
       }
-      if (error instanceof GatewayError) {
+      if (error instanceof AdminRpcError) {
         if (error.code === "forbidden") return actionError("forbidden", "Not permitted.");
         if (error.code === "invalid") return actionError("validation", "The request could not be completed.");
         return actionError("unavailable", "Try again shortly.");

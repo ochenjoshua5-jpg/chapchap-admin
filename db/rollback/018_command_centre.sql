@@ -58,10 +58,8 @@ grant all on public.chapchap_preferences to authenticated;
 drop trigger cc_guest on public.chapchap_guest_grants;
 drop function cc_private.guard_guest(),cc_private.guard_mobile(),cc_private.immutable_log(),
   cc_private.log_event(text,uuid,text,jsonb,jsonb),cc_private.authorize(uuid,boolean),
-  cc_private.staff_role(),cc_private.visible_actor(uuid),cc_private.mobile_allowed(boolean),
+  cc_private.is_staff(),cc_private.staff_role(),cc_private.visible_actor(uuid),cc_private.mobile_allowed(boolean),
   cc_private.visible_post(uuid),cc_private.raw_cid(text),cc_private.visible_blob(uuid,text);
 drop schema cc_private;
-revoke usage on schema public from chapchap_gateway;
-drop role chapchap_gateway;
 -- Deliberately never restore the exposed universal secret.
 commit;

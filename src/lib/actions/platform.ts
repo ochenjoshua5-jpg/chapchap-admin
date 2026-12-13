@@ -4,12 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { ActionDenied, guardedAction } from "@/lib/actions/guard";
-import { gatewayQuery } from "@/lib/gateway/client";
+import { adminQuery } from "@/lib/gateway/client";
 
 /**
  * Platform commands (migration 022). Same contract as the moderation actions:
  * session + TOTP + role are re-verified, the payload is validated with zod, and
- * exactly one audited gateway RPC runs — which authorizes again in Postgres and
+ * exactly one audited console RPC runs — which authorizes again in Postgres and
  * writes the audit row. Every mutation demands a written reason.
  */
 
@@ -32,7 +32,7 @@ export const schoolUpsertAction = guardedAction({
   schema: z.object({ school: z.union([uuid, z.literal("")]).optional(), name: z.preprocess(field, z.string().min(1, "Name the school").max(120)), suffix: z.preprocess(field, z.string().min(2).max(32)), reason: reasonField }),
   handler: async (ctx, input) => {
     const { school, name, suffix, reason: why } = input as { school?: string; name: string; suffix: string; reason: string };
-    await gatewayQuery(ctx.claims, "chapchap_admin_school_upsert", { school: school || null, name, suffix, why });
+    await adminQuery("chapchap_admin_school_upsert", { school: school || null, name, suffix, why });
     revalidatePath("/admin/schools");
     return { name };
   },
@@ -43,7 +43,7 @@ export const schoolArchiveAction = guardedAction({
   schema: z.object({ school: uuid, op: z.enum(["archive", "restore"]), reason: reasonField }),
   handler: async (ctx, input) => {
     const { school, op, reason: why } = input as { school: string; op: string; reason: string };
-    await gatewayQuery(ctx.claims, "chapchap_admin_school_archive", { school, op, why });
+    await adminQuery("chapchap_admin_school_archive", { school, op, why });
     revalidatePath("/admin/schools");
     return { op };
   },
@@ -63,7 +63,7 @@ export const schoolCodeAction = guardedAction({
     const at = localToUtc(expires, offset ?? 0);
     if (!at) throw new ActionDenied("conflict", "Choose a valid expiry date and time.");
     if (new Date(at).getTime() <= Date.now()) throw new ActionDenied("conflict", "The expiry must be in the future.");
-    const secret = await gatewayQuery<string>(ctx.claims, "chapchap_admin_school_code", { school, why, expires: at });
+    const secret = await adminQuery<string>("chapchap_admin_school_code", { school, why, expires: at });
     revalidatePath("/admin/schools");
     return { secret, expires: at };
   },
@@ -81,7 +81,7 @@ export const announcementAction = guardedAction({
   handler: async (ctx, input) => {
     const { school, title, kind, body, reason: why } = input as { school?: string; title?: string; kind: "notice" | "maintenance" | "safety"; body: string; reason: string };
     ctx.requireSchool(school || null);
-    const id = await gatewayQuery<string>(ctx.claims, "chapchap_admin_announcement", {
+    const id = await adminQuery<string>("chapchap_admin_announcement", {
       school: school || null,
       message: body.trim(),
       why,
@@ -99,7 +99,7 @@ export const announcementWithdrawAction = guardedAction({
   handler: async (ctx, input) => {
     const { target, reason: why } = input as { target: string; reason: string };
     // `message` is unused on the withdraw branch but the RPC signature requires it.
-    await gatewayQuery(ctx.claims, "chapchap_admin_announcement", { school: null, message: "withdrawn", why, withdraw: target });
+    await adminQuery("chapchap_admin_announcement", { school: null, message: "withdrawn", why, withdraw: target });
     revalidatePath("/admin/announcements");
     return { target };
   },
@@ -110,7 +110,7 @@ export const guidelinePublishAction = guardedAction({
   schema: z.object({ body: z.preprocess(field, z.string().min(1, "Write the guidelines").max(20000)), publish: z.enum(["on", "off"]).default("on"), reason: reasonField }),
   handler: async (ctx, input) => {
     const { body, publish, reason: why } = input as { body: string; publish: "on" | "off"; reason: string };
-    const version = await gatewayQuery<number>(ctx.claims, "chapchap_admin_guideline_publish", { body, why, publish: publish === "on" });
+    const version = await adminQuery<number>("chapchap_admin_guideline_publish", { body, why, publish: publish === "on" });
     revalidatePath("/admin/guidelines");
     return { version };
   },
@@ -121,7 +121,7 @@ export const settingsUpdateAction = guardedAction({
   schema: z.object({ maintenance: z.union([z.literal("on"), z.literal("off"), z.literal("")]).optional(), notice: z.preprocess(field, z.string().max(500).optional()), reason: reasonField }),
   handler: async (ctx, input) => {
     const { maintenance, notice, reason: why } = input as { maintenance?: string; notice?: string; reason: string };
-    await gatewayQuery(ctx.claims, "chapchap_admin_settings_update", {
+    await adminQuery("chapchap_admin_settings_update", {
       p_maintenance: maintenance === "on" ? true : maintenance === "off" ? false : null,
       p_notice: notice || null,
       why,
@@ -150,7 +150,7 @@ export const staffSetAction = guardedAction({
     if (new_role !== "moderator" && list.length > 0) {
       throw new ActionDenied("conflict", "Only moderators are scoped to schools.");
     }
-    await gatewayQuery(ctx.claims, "chapchap_admin_staff_set", {
+    await adminQuery("chapchap_admin_staff_set", {
       target,
       new_role,
       enabled: enabled !== "off",

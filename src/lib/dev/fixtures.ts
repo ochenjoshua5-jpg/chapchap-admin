@@ -6,7 +6,7 @@
  *   - CC_DEV_FIXTURES=1 was set when the server started,
  *   - the request carried no real Supabase session cookie (checked in session.ts).
  * No tenant input selects a fixture role, and no fixture can reach the database:
- * privileged gateway calls still require a real verified JWT.
+ * privileged console calls still require a real verified Supabase session.
  */
 import type { VerifiedClaims } from "@/lib/auth/claims";
 import type { StaffIdentity, StaffRole } from "@/lib/auth/policy";

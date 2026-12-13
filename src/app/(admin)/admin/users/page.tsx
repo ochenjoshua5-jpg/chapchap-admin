@@ -21,8 +21,8 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (value: string | string[] | undefined) => (typeof value === "string" && value ? value : undefined);
 
 export default async function UsersPage({ searchParams }: { searchParams: Search }) {
-  const [{ session, claims }, params, schools] = await Promise.all([pageContext(), searchParams, listSchools()]);
-  const result = await data.users(claims, { q: one(params.q), school: one(params.school), state: one(params.state), cursor: one(params.cursor) });
+  const [{ session }, params, schools] = await Promise.all([pageContext(), searchParams, listSchools()]);
+  const result = await data.users({ q: one(params.q), school: one(params.school), state: one(params.state), cursor: one(params.cursor) });
 
   return (
     <>

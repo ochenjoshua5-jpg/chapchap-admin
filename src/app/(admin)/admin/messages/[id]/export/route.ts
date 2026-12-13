@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { readSession } from "@/lib/auth/session";
-import { gatewayClaims } from "@/lib/auth/claims";
 import { can } from "@/lib/auth/policy";
-import { callGateway } from "@/lib/gateway/client";
+import { adminRpc } from "@/lib/gateway/client";
 
 /**
  * Evidence export for a private conversation.
@@ -37,7 +36,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
 
   try {
-    const payload = await callGateway<unknown>(gatewayClaims(session.claims), "chapchap_admin_dm_export", { conversation: id, why });
+    const payload = await adminRpc<unknown>("chapchap_admin_dm_export", { conversation: id, why });
     if (!payload) return NextResponse.json({ error: "Nothing to export." }, { status: 404 });
     const body = [
       "ChapChap Command Centre — private-message evidence export",

@@ -1,0 +1,74 @@
+name: database
+
+# Proves the migrations and the pgTAP suite without any hosted project and without
+# trusting a laptop: a disposable Supabase stack is started from the CLI image, the
+# migrations are applied in order, and every suite in supabase/tests/ runs.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "db/**"
+      - "supabase/**"
+      - ".github/workflows/db.yml"
+  pull_request:
+    paths:
+      - "db/**"
+      - "supabase/**"
+      - ".github/workflows/db.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: db-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pgtap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space (the Supabase image is large)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android || true
+          df -h /
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Assemble the migration directory
+        # 001-017 are vendored (see supabase/migrations/README.md); 018-022 and the
+        # pgTAP suites are copied from their reviewed homes so db/ stays canonical.
+        run: |
+          set -euo pipefail
+          for f in db/proposed/0*.sql; do
+            cp "$f" "supabase/migrations/$(basename "$f")"
+          done
+          for f in db/tests/0*.sql; do
+            cp "$f" "supabase/tests/$(basename "$f")"
+          done
+          ls -1 supabase/migrations
+          echo "---"
+          ls -1 supabase/tests
+
+      - name: Start Supabase
+        run: supabase start
+
+      - name: Show migration state
+        run: |
+          supabase migration list --local || true
+          supabase db lint --local --level warning || true
+
+      - name: Run pgTAP suites
+        run: supabase test db
+
+      - name: Dump logs on failure
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs supabase_db_chapchap-ci --tail 200 || true
+
+      - name: Stop Supabase
+        if: always()
+        run: supabase stop --no-backup

@@ -19,5 +19,18 @@ do $$ begin
     execute 'revoke all on function public.chapchap_admin_audit_probe(uuid,text,jsonb) from service_role';
   end if;
 end $$;
-grant execute on function public.chapchap_admin_audit_probe(uuid,text,jsonb) to chapchap_gateway;
+grant execute on function public.chapchap_admin_audit_probe(uuid,text,jsonb) to authenticated;
+-- ACL sweep (see 018): console RPCs are executable only by a signed-in session.
+do $$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef and p.proname like 'chapchap\_admin\_%' loop
+    execute format('revoke all on function %s from public,anon',f);
+    if exists(select from pg_roles where rolname='service_role') then
+      execute format('revoke all on function %s from service_role',f);
+    end if;
+    execute format('grant execute on function %s to authenticated',f);
+  end loop;
+end $$;
+
 commit;

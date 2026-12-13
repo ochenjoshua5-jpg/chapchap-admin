@@ -35,8 +35,8 @@ function Party({ user }: { user: UserRow | null }) {
 
 export default async function ReportDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { session, claims } = await pageContext();
-  const result = await data.report(claims, id);
+  const { session } = await pageContext();
+  const result = await data.report(id);
   if (result.error === "forbidden" || result.error === "invalid") notFound();
   if (result.error) {
     return (

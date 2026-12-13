@@ -1,19 +1,16 @@
 -- 019: read-only identity and scope for the server shell.
 -- Apply after 018. Separated so 018 and its evidence stay unchanged.
--- 018 deliberately gives the gateway no table privileges and no way to learn its own
--- role. The UI needs that identity to decide what to render, so expose one narrow,
--- non-audited RPC. It returns no private data and performs no mutation.
+-- The shell needs to know the operator's role and school scope to decide what to
+-- render, so expose one narrow, non-audited RPC. It returns no private data,
+-- performs no mutation, and returns null for anyone who is not an active
+-- aal2 admin — it is the same predicate every command uses (cc_private.is_staff).
 begin;
 
 create function public.chapchap_admin_whoami()
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare claims jsonb:=coalesce(auth.jwt(),'{}'); staff_role text;
+declare staff_role text;
 begin
-  if auth.uid() is null
-     or claims->>'aal' is distinct from 'aal2'
-     or not coalesce(claims->'amr' @> '[{"method":"totp"}]'::jsonb,false)
-     or coalesce((claims->>'is_anonymous')::boolean,false)
-  then return null; end if;
+  if not cc_private.is_staff() then return null; end if;
   select role into staff_role from public.chapchap_admins where user_id=auth.uid() and active;
   if staff_role is null then return null; end if;
   return jsonb_build_object(
@@ -28,5 +25,18 @@ do $$ begin
     execute 'revoke all on function public.chapchap_admin_whoami() from service_role';
   end if;
 end $$;
-grant execute on function public.chapchap_admin_whoami() to chapchap_gateway;
+grant execute on function public.chapchap_admin_whoami() to authenticated;
+-- ACL sweep (see 018): console RPCs are executable only by a signed-in session.
+do $$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef and p.proname like 'chapchap\_admin\_%' loop
+    execute format('revoke all on function %s from public,anon',f);
+    if exists(select from pg_roles where rolname='service_role') then
+      execute format('revoke all on function %s from service_role',f);
+    end if;
+    execute format('grant execute on function %s to authenticated',f);
+  end loop;
+end $$;
+
 commit;

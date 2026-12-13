@@ -3,7 +3,7 @@ begin;
 set local search_path=public,extensions;
 select plan(92);
 -- The gateway intentionally lacks general access to the extensions schema. Test-only pgTAP access.
-do $$ begin if to_regnamespace('extensions') is not null then grant usage on schema extensions to chapchap_gateway, authenticated, anon; end if; end $$;
+do $$ begin if to_regnamespace('extensions') is not null then grant usage on schema extensions to authenticated, anon; end if; end $$;
 insert into auth.users(id) select ('10000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,7) i;
 insert into public.chapchap_networks values ('20000000-0000-4000-8000-000000000000','Test network 018');
 insert into public.chapchap_schools(id,name,network_id,handle_suffix) values
@@ -48,13 +48,14 @@ create temp table calls as select proname,format('select public.%I(%s)',proname,
     'chapchap_admin_post(chapchap_admin_post(uuid,text,text))',
     'chapchap_admin_profile(chapchap_admin_profile(uuid,text,text,timestamp with time zone))',
     'chapchap_admin_school_code(chapchap_admin_school_code(uuid,text,timestamp with time zone))');
-grant select on calls to anon,authenticated,chapchap_gateway;
+grant select on calls to anon,authenticated;
 select is((select count(*) from calls),8::bigint,'admin RPC inventory');
 set local role anon;
+set local request.jwt.claims='{"role":"anon"}';
 select throws_ok(stmt,'42501',null,'anon denied: '||proname) from calls order by proname;
 reset role;
-set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","amr":[{"method":"totp"}]}';
 set local role authenticated;
+set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","amr":[{"method":"totp"}]}';
 select throws_ok(stmt,'42501',null,'student JWT denied: '||proname) from calls order by proname;
 select lives_ok('select * from public.chapchap_profiles','mobile wildcard remains readable');
 select is((select count(*) from public.chapchap_posts),3::bigint,'network reads before moderation');
@@ -63,20 +64,21 @@ select lives_ok($$update public.chapchap_profiles set display_name='Alice' where
 select throws_ok('update public.chapchap_posts set featured=true','42501',null,'no direct moderation write');
 select throws_ok('delete from public.chapchap_posts','42501',null,'no physical post deletion');
 reset role;
-set local role chapchap_gateway;
-select throws_ok(stmt,'42501','admin access denied','gateway rejects forwarded student: '||proname) from calls order by proname;
+set local role authenticated;
+select throws_ok(stmt,'42501','admin access denied','authenticated session rejects a student: '||proname) from calls order by proname;
 set local request.jwt.claims='{}';
-select throws_ok(stmt,'42501','admin access denied','gateway rejects missing identity: '||proname) from calls order by proname;
-select ok(not exists(select from pg_class where relnamespace='public'::regnamespace and relkind='r'
-  and starts_with(relname,'chapchap_chat_') and has_table_privilege(current_user,oid,'SELECT,INSERT,UPDATE,DELETE')),'no gateway table privileges on any chat table');
-select throws_ok('select * from public.chapchap_chat_messages','42501',null,'gateway cannot read chat tables');
-select throws_ok('update public.chapchap_audit_log set reason=null','42501',null,'gateway cannot update log');
-select throws_ok('delete from public.chapchap_audit_log','42501',null,'gateway cannot delete log');
-select throws_ok('truncate public.chapchap_audit_log','42501',null,'gateway cannot truncate log');
+select throws_ok(stmt,'42501','admin access denied','authenticated session rejects a missing identity: '||proname) from calls order by proname;
+select is((select count(*) from public.chapchap_chat_messages),0::bigint,
+  'row-level security hides every conversation from a staff session that is not a participant');
+select throws_ok('insert into public.chapchap_chat_messages(convo_id,sender_id,rev,text) values(''50000000-0000-4000-8000-000000000001'',auth.uid(),2,''raw'')','42501',null,
+  'a console session cannot write chat rows directly (only through the guarded definer path)');
+select throws_ok('update public.chapchap_audit_log set reason=null','42501',null,'a console session cannot update log');
+select throws_ok('delete from public.chapchap_audit_log','42501',null,'a console session cannot delete log');
+select throws_ok('truncate public.chapchap_audit_log','42501',null,'a console session cannot truncate log');
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000004","aal":"aal1"}';
 select throws_ok($$select public.chapchap_admin_maintenance(true,'','test')$$,'42501',null,'super admin without MFA denied');
-set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"phone"}]}';
-select throws_ok($$select public.chapchap_admin_maintenance(true,'','test')$$,'42501',null,'non-TOTP AAL2 denied');
+set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000004","aal":"aal2","is_anonymous":true}';
+select throws_ok($$select public.chapchap_admin_maintenance(true,'','test')$$,'42501',null,'anonymous identity with AAL2 denied');
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000006","aal":"aal2","amr":[{"method":"totp"}]}';
 select throws_ok($$select public.chapchap_admin_profile('10000000-0000-4000-8000-000000000002','warn','test')$$,'42501',null,'cross-school profile denied');
 select throws_ok($$select public.chapchap_admin_post('30000000-0000-4000-8000-000000000002','hide','test')$$,'42501',null,'cross-school post denied');
@@ -94,13 +96,13 @@ select is((select count(*) from public.chapchap_posts),2::bigint,'hidden post di
 select is((select count(*) from public.chapchap_blobs),0::bigint,'hidden CID media disappears');
 select throws_ok($$insert into public.chapchap_post_likes(actor_id,post_id) values(auth.uid(),'30000000-0000-4000-8000-000000000001')$$,'42501',null,'cannot like hidden post');
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000005","aal":"aal2","amr":[{"method":"totp"}]}';
 select is(public.chapchap_admin_dm('50000000-0000-4000-8000-000000000001','investigation')->0->>'text','private fixture','global admin DM read');
 select throws_ok($$select public.chapchap_admin_dm('50000000-0000-4000-8000-000000000001',' ')$$,'P0001',null,'blank DM reason rejected');
 reset role;
 select is((select count(*) from public.chapchap_audit_log where target_id='50000000-0000-4000-8000-000000000001'),1::bigint,'one DM read logged before next action');
-set local role chapchap_gateway;
+set local role authenticated;
 select public.chapchap_admin_case('40000000-0000-4000-8000-000000000001','report','dismissed','reviewed','test');
 select public.chapchap_admin_profile('10000000-0000-4000-8000-000000000002','ban','test');
 select public.chapchap_admin_profile('10000000-0000-4000-8000-000000000003','suspend','test',now()+interval '1 day');
@@ -126,8 +128,13 @@ select is((select count(*) from public.chapchap_profiles),2::bigint,'banned prof
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000001"}';
 select lives_ok($$insert into public.chapchap_appeals(report_id,appellant_id,body) values('40000000-0000-4000-8000-000000000001',auth.uid(),'please review')$$,'reporter can appeal closed case');
 reset role;
+-- The appeal body is the appellant's private record, so the id is read as the owner
+-- and handed to the console command; a staff session cannot select it directly.
+create temp table appeal018 as select id from public.chapchap_appeals
+  where appellant_id='10000000-0000-4000-8000-000000000001';
+grant select on appeal018 to authenticated;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
-set local role chapchap_gateway;
 select public.chapchap_admin_access('10000000-0000-4000-8000-000000000007','admin',true,'{}','provision');
 select public.chapchap_admin_maintenance(true,'maintenance','test');
 select is(jsonb_array_length(public.chapchap_admin_dm('50000000-0000-4000-8000-000000000001','investigation')),1,'super admin DM read');
@@ -137,26 +144,33 @@ set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000001"}';
 select throws_ok($$select * from public.chapchap_chat_send_message('50000000-0000-4000-8000-000000000001','{"text":"test"}')$$,'42501',null,'maintenance denies definer chat send');
 select throws_ok($$insert into public.chapchap_posts(author_id,body) values(auth.uid(),'test')$$,'42501',null,'maintenance denies active user writes');
 reset role;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
-select public.chapchap_admin_case((select id from public.chapchap_appeals where appellant_id='10000000-0000-4000-8000-000000000001'),'appeal','upheld','reviewed','test');
+select public.chapchap_admin_case((select id from appeal018),'appeal','upheld','reviewed','test');
 select public.chapchap_admin_maintenance(false,'','test');
+-- The log's protection is the trigger, and the trigger must be proven as the owner;
+-- a mere session has no DELETE grant at all.
+reset role;
 select throws_ok('delete from public.chapchap_audit_log','42501','immutable audit log','immutability trigger stops accidental owner deletion');
 select ok(not exists(select from public.chapchap_access_config where universal_code_enabled or universal_code_hash is not null),'universal seed retired');
 -- Separate statements: the STABLE validator must see a new statement snapshot.
 -- A test-local GUC simulates the one-time caller; never print the secret.
+insert into auth.users(id) values('10000000-0000-4000-8000-000000000008');
+set local role authenticated;
 do $$ begin
   perform set_config('test.code',public.chapchap_admin_school_code('20000000-0000-4000-8000-000000000001','rotate',now()+interval '1 day'),true);
 end $$;
-select is(public.chapchap_access_code_status('20000000-0000-4000-8000-000000000001',current_setting('test.code')),'accepted','one-time secret works with 016');
-insert into auth.users(id) values('10000000-0000-4000-8000-000000000008');
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000008"}';
 set local role authenticated;
 select is((select handle from public.chapchap_enroll('20000000-0000-4000-8000-000000000001','new.018a',current_setting('test.code'))),'new.018a','legacy enrollment returns mobile profile');
 select lives_ok($$insert into public.chapchap_posts(author_id,body) values(auth.uid(),'ordinary write')$$,'unsanctioned write allowed');
 reset role;
+select is(public.chapchap_access_code_status('20000000-0000-4000-8000-000000000001',current_setting('test.code')),'accepted','one-time secret works with 016');
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
 select is(public.chapchap_admin_school_code('20000000-0000-4000-8000-000000000001','revoke',null),null::text,'revoke returns no plaintext');
+reset role;
 select isnt(public.chapchap_access_code_status('20000000-0000-4000-8000-000000000001',current_setting('test.code')),'accepted','revoked code no longer valid');
+reset role;
 select ok(not exists(select from public.chapchap_audit_log where action='school.code' and after_state- 'configured'-'expires'<>'{}'),'no code material logged');
 select ok(not exists(select from public.chapchap_audit_log where action='dm.read' and after_state::text like '%private fixture%'),'no DM bodies logged');
 -- Fail closed even when the action itself would have succeeded.

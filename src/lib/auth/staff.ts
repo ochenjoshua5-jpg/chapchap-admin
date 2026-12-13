@@ -2,10 +2,8 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 
-import { gatewayClaims } from "@/lib/auth/claims";
 import type { StaffSession } from "@/lib/auth/session-types";
 import { getSessionState } from "@/lib/auth/session";
-import type { GatewayClaims } from "@/lib/gateway/client";
 
 /**
  * Page-level gate. The proxy already requires *a* session; this re-verifies MFA
@@ -26,9 +24,4 @@ export async function requireStaffPage(): Promise<StaffSession> {
     case "unavailable":
       redirect("/login?error=unavailable");
   }
-}
-
-/** Verified claims for the current request, ready for the gateway. */
-export function claimsForGateway(session: StaffSession): GatewayClaims {
-  return gatewayClaims(session.claims);
 }

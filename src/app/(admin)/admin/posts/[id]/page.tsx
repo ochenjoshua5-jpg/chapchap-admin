@@ -22,8 +22,8 @@ export const dynamic = "force-dynamic";
 
 export default async function PostDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { session, claims } = await pageContext();
-  const result = await data.post(claims, id);
+  const { session } = await pageContext();
+  const result = await data.post(id);
   if (result.error === "forbidden" || result.error === "invalid") notFound();
   if (result.error) {
     return (

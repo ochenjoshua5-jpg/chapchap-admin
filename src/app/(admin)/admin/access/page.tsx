@@ -39,8 +39,8 @@ const CAPABILITIES: Array<[Permission, string]> = [
 const ROLES: StaffRole[] = ["moderator", "admin", "super_admin"];
 
 export default async function AccessPage() {
-  const { session, claims } = await permissionPage("dashboard.view");
-  const staff = await platform.staff(claims);
+  const { session } = await permissionPage("dashboard.view");
+  const staff = await platform.staff();
 
   return (
     <>
@@ -50,7 +50,7 @@ export default async function AccessPage() {
           <div>
             <AlertTitle>Two independent checks</AlertTitle>
             <AlertDescription className="mt-1">
-              This matrix describes what the console <em>offers</em>. Postgres re-checks every call inside the gateway RPCs, so a capability missing here is still
+              This matrix describes what the console <em>offers</em>. Postgres re-checks every call inside the console RPCs, so a capability missing here is still
               refused even if a request is crafted by hand.
             </AlertDescription>
           </div>

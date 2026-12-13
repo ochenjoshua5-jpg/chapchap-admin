@@ -2,17 +2,19 @@ import "server-only";
 
 import { notFound } from "next/navigation";
 
-import { claimsForGateway, requireStaffPage } from "@/lib/auth/staff";
+import { requireStaffPage } from "@/lib/auth/staff";
 import { can, type Permission } from "@/lib/auth/policy";
 import type { StaffSession } from "@/lib/auth/session-types";
-import type { GatewayClaims } from "@/lib/gateway/client";
 
-export type PageContext = { session: StaffSession; claims: GatewayClaims };
+/**
+ * A page's context is just the verified session. Console RPCs are called with the
+ * request's own cookie-backed Supabase client, so there is no credential to carry
+ * around: `auth.uid()` inside Postgres *is* this session.
+ */
+export type PageContext = { session: StaffSession };
 
-/** Staff gate + verified claims in one call, for pages that talk to the gateway. */
 export async function pageContext(): Promise<PageContext> {
-  const session = await requireStaffPage();
-  return { session, claims: claimsForGateway(session) };
+  return { session: await requireStaffPage() };
 }
 
 /**

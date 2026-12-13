@@ -83,9 +83,9 @@ def as_mobile(user: str, statement: str):
 
 
 def as_staff(user: str, statement: str):
-    """Run one statement as the gateway role with verified AAL2 claims."""
+    """Run one statement as a signed-in AAL2 staff session."""
     with conn.transaction():
-        conn.execute("set local role chapchap_gateway")
+        conn.execute("set local role authenticated")
         conn.execute(
             "select set_config('request.jwt.claims', %s, true)",
             ('{"sub":"%s","role":"authenticated","aal":"aal2","amr":[{"method":"password"},{"method":"totp"}]}' % user,),

@@ -23,8 +23,8 @@ const ROLES = [
 ];
 
 export default async function StaffPage() {
-  const [{ session, claims }, schools] = await Promise.all([pageContext(), listSchools()]);
-  const result = await platform.staff(claims);
+  const [{ session }, schools] = await Promise.all([pageContext(), listSchools()]);
+  const result = await platform.staff();
   const staff = result.data ?? [];
 
   return (

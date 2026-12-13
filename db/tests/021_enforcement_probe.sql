@@ -13,11 +13,11 @@ insert into public.chapchap_admin_schools values
  ('31000000-0000-4000-8000-000000000002','32000000-0000-4000-8000-00000000000a');
 
 select has_function('public','chapchap_admin_audit_probe',array['uuid','text','jsonb'],'probe audit RPC exists');
-select ok(not has_function_privilege('authenticated','public.chapchap_admin_audit_probe(uuid,text,jsonb)','execute'),
-  'mobile sessions cannot write probe results');
-select ok(has_function_privilege('chapchap_gateway','public.chapchap_admin_audit_probe(uuid,text,jsonb)','execute'),
-  'gateway may record probe results');
-set local role chapchap_gateway;
+select ok(not has_function_privilege('anon','public.chapchap_admin_audit_probe(uuid,text,jsonb)','execute'),
+  'anonymous visitors cannot write probe results');
+select ok(has_function_privilege('authenticated','public.chapchap_admin_audit_probe(uuid,text,jsonb)','execute'),
+  'a signed-in console session may record probe results');
+set local role authenticated;
 set local request.jwt.claims='{"sub":"31000000-0000-4000-8000-000000000002","aal":"aal2","amr":[{"method":"totp"}]}';
 select lives_ok($$select public.chapchap_admin_audit_probe('31000000-0000-4000-8000-000000000001','verify ban',
   '{"canWrite":false,"visiblePosts":0}')$$,'scoped staff records a probe');

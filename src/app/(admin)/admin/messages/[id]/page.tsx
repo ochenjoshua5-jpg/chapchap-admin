@@ -24,7 +24,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function ConversationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  const { session, claims } = await pageContext();
+  const { session } = await pageContext();
   const why = typeof query.why === "string" ? query.why.trim() : "";
   const beforeRev = typeof query.before === "string" && /^\d+$/.test(query.before) ? Number(query.before) : undefined;
   const header = <Topbar identity={session.identity} email={session.email} title="Conversation" description="Private messages, read-only" />;
@@ -56,7 +56,7 @@ export default async function ConversationPage({ params, searchParams }: { param
     );
   }
 
-  const meta = await data.conversation(claims, id, why);
+  const meta = await data.conversation(id, why);
   if (meta.error === "forbidden" || meta.error === "invalid") notFound();
   if (meta.error) {
     return (
@@ -71,7 +71,7 @@ export default async function ConversationPage({ params, searchParams }: { param
     );
   }
 
-  const messages = await data.messages(claims, id, why, beforeRev);
+  const messages = await data.messages(id, why, beforeRev);
   const { conversation, participants } = meta.data;
 
   return (

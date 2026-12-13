@@ -1,11 +1,10 @@
 import "server-only";
 
-import type { GatewayClaims } from "@/lib/gateway/client";
-import { gatewayQuery } from "@/lib/gateway/client";
+import { adminQuery, type AdminFunction } from "@/lib/gateway/client";
 
 /**
  * Read models for the platform surfaces (migration 022). Each function is a thin
- * mapping to exactly one gateway RPC, so the database — not the UI — decides the
+ * mapping to exactly one console RPC, so the database — not the UI — decides the
  * shape, the scope and whether the caller may read at all. Failures are returned
  * as an `error` marker so a page can render a bounded state instead of crashing.
  */
@@ -14,9 +13,9 @@ export type Loaded<T> = { data: T; error: null } | { data: null; error: "forbidd
 
 export type Paged<T> = { items: T[]; next: string | null; page_size: number };
 
-async function load<T>(claims: GatewayClaims, fn: Parameters<typeof gatewayQuery>[1], args: Record<string, unknown> = {}, fallback?: T): Promise<Loaded<T>> {
+async function load<T>(fn: AdminFunction, args: Record<string, unknown> = {}, fallback?: T): Promise<Loaded<T>> {
   try {
-    return { data: await gatewayQuery<T>(claims, fn, args), error: null };
+    return { data: await adminQuery<T>(fn, args), error: null };
   } catch (error) {
     const code = (error as { code?: string }).code;
     // A `fallback` is for runs where a refusal is *expected* (a moderator has no
@@ -120,21 +119,20 @@ function clean(args: Args) {
 }
 
 export const platform = {
-  schools: (claims: GatewayClaims) => load<SchoolRow[]>(claims, "chapchap_admin_schools_list"),
-  announcements: (claims: GatewayClaims, a: Args) =>
-    load<Paged<AnnouncementRow>>(claims, "chapchap_admin_announcements", clean({ state: a.state, cursor: a.cursor, page_size: Number(a.page_size ?? 25) })),
-  guidelines: (claims: GatewayClaims) => load<Guideline[]>(claims, "chapchap_admin_guidelines"),
-  settings: (claims: GatewayClaims) => load<PlatformSettings>(claims, "chapchap_admin_settings"),
+  schools: () => load<SchoolRow[]>("chapchap_admin_schools_list"),
+  announcements: (a: Args) =>
+    load<Paged<AnnouncementRow>>("chapchap_admin_announcements", clean({ state: a.state, cursor: a.cursor, page_size: Number(a.page_size ?? 25) })),
+  guidelines: () => load<Guideline[]>("chapchap_admin_guidelines"),
+  settings: () => load<PlatformSettings>("chapchap_admin_settings"),
   /**
    * Settings as a *secondary* panel. A moderator may not read network settings, and
    * that refusal is expected: they see the scale figures instead of an error page.
    */
-  settingsOrEmpty: (claims: GatewayClaims) =>
-    load<PlatformSettings | null>(claims, "chapchap_admin_settings", {}, null),
-  staff: (claims: GatewayClaims) => load<StaffRow[]>(claims, "chapchap_admin_staff_list"),
-  audit: (claims: GatewayClaims, a: Args) =>
+  settingsOrEmpty: () =>
+    load<PlatformSettings | null>("chapchap_admin_settings", {}, null),
+  staff: () => load<StaffRow[]>("chapchap_admin_staff_list"),
+  audit: (a: Args) =>
     load<Paged<AuditRow>>(
-      claims,
       "chapchap_admin_audit",
       clean({
         q: a.q,
@@ -147,7 +145,7 @@ export const platform = {
         page_size: Number(a.page_size ?? 50),
       }),
     ),
-  auditFacets: (claims: GatewayClaims) => load<AuditFacets>(claims, "chapchap_admin_audit_facets"),
-  analytics: (claims: GatewayClaims, a: Args) =>
-    load<Analytics>(claims, "chapchap_admin_analytics", clean({ days: Number(a.days ?? 30), school: a.school })),
+  auditFacets: () => load<AuditFacets>("chapchap_admin_audit_facets"),
+  analytics: (a: Args) =>
+    load<Analytics>("chapchap_admin_analytics", clean({ days: Number(a.days ?? 30), school: a.school })),
 };

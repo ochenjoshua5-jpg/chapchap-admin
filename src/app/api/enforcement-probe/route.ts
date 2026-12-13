@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { gatewayClaims } from "@/lib/auth/claims";
 import { can } from "@/lib/auth/policy";
 import { readSession } from "@/lib/auth/session";
 import { data } from "@/lib/data/moderation";
 import { probeVerdict, runEnforcementProbe } from "@/lib/evidence/probe";
-import { gatewayQuery } from "@/lib/gateway/client";
+import { adminQuery } from "@/lib/gateway/client";
 
 /**
  * POST /api/enforcement-probe
@@ -40,7 +39,7 @@ export async function POST(request: Request) {
   const { target, token, why } = parsed.data;
 
   try {
-    const account = await data.user(gatewayClaims(session.claims), target);
+    const account = await data.user(target);
     if (account.error || !account.data) {
       return NextResponse.json({ error: "That account is not in your scope." }, { status: 404 });
     }
@@ -48,7 +47,7 @@ export async function POST(request: Request) {
     const sanction = profile.banned ? "banned" : profile.suspended_until && new Date(profile.suspended_until) > new Date() ? "suspended" : profile.blocked ? "blocked" : "none";
     const checks = await runEnforcementProbe(target, token);
     const passed = probeVerdict(sanction, checks);
-    await gatewayQuery(gatewayClaims(session.claims), "chapchap_admin_audit_probe", { target, why, result: { sanction, passed, checks } });
+    await adminQuery("chapchap_admin_audit_probe", { target, why, result: { sanction, passed, checks } });
     return NextResponse.json({ sanction, passed, checks }, { headers: { "cache-control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "The check could not be completed." }, { status: 503 });

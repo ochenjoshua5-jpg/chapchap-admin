@@ -22,7 +22,7 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (value: string | string[] | undefined) => (typeof value === "string" && value ? value : undefined);
 
 export default async function AuditPage({ searchParams }: { searchParams: Search }) {
-  const [{ session, claims }, params] = await Promise.all([permissionPage("audit.read"), searchParams]);
+  const [{ session }, params] = await Promise.all([permissionPage("audit.read"), searchParams]);
   const filters = {
     q: one(params.q),
     action: one(params.action),
@@ -32,7 +32,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Search
     before: one(params.before),
     cursor: one(params.cursor),
   };
-  const [result, facets] = await Promise.all([platform.audit(claims, filters), platform.auditFacets(claims)]);
+  const [result, facets] = await Promise.all([platform.audit(filters), platform.auditFacets()]);
 
   return (
     <>

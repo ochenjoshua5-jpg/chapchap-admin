@@ -21,7 +21,7 @@ create table public.chapchap_guidelines (
   created_at timestamptz not null default clock_timestamp()
 );
 alter table public.chapchap_guidelines enable row level security;
-revoke all on public.chapchap_guidelines from public,anon,authenticated,chapchap_gateway;
+revoke all on public.chapchap_guidelines from public,anon;
 insert into public.chapchap_guidelines(version,body,published,created_by) values
   (1,'Be kind: no harassment, hate speech or threats.
 Keep it school-appropriate.
@@ -484,10 +484,23 @@ do $$ declare f regprocedure; begin
     if exists(select from pg_roles where rolname='service_role') then
       execute format('revoke all on function %s from service_role',f);
     end if;
-    execute format('grant execute on function %s to chapchap_gateway',f);
+    execute format('grant execute on function %s to authenticated',f);
   end loop;
 end $$;
 grant execute on function cc_private.school_open(uuid) to authenticated;
 revoke all on function cc_private.school_row(public.chapchap_schools),cc_private.announcement_row(public.chapchap_announcements),
-  cc_private.chain_log(),cc_private.uid(),cc_private.not_blank(text,text) from public,anon,authenticated,chapchap_gateway;
+  cc_private.chain_log(),cc_private.uid(),cc_private.not_blank(text,text) from public,anon;
+-- ACL sweep (see 018): console RPCs are executable only by a signed-in session.
+do $$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef and p.proname like 'chapchap\_admin\_%' loop
+    execute format('revoke all on function %s from public,anon',f);
+    if exists(select from pg_roles where rolname='service_role') then
+      execute format('revoke all on function %s from service_role',f);
+    end if;
+    execute format('grant execute on function %s to authenticated',f);
+  end loop;
+end $$;
+
 commit;

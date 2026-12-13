@@ -19,7 +19,7 @@ const one = (value: string | string[] | undefined) => (typeof value === "string"
 const WINDOWS = [7, 30, 90, 365];
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Search }) {
-  const [{ session, claims }, params, schools] = await Promise.all([permissionPage("analytics.view"), searchParams, listSchools()]);
+  const [{ session }, params, schools] = await Promise.all([permissionPage("analytics.view"), searchParams, listSchools()]);
   const days = Number(one(params.days) ?? 30);
   const school = one(params.school);
   // A moderator has no network-wide view; the database refuses the call unless a
@@ -28,10 +28,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Se
   const assigned = session.identity.role === "moderator" ? session.identity.schools : [];
   const requested = school && (assigned.length === 0 || assigned.includes(school)) ? school : undefined;
   const scope = requested ?? (assigned[0] ?? "");
-  const result = await platform.analytics(claims, { days, school: scope || undefined });
+  const result = await platform.analytics({ days, school: scope || undefined });
   // Secondary panels: a moderator is refused network settings by design, so the
   // figure is simply absent instead of turning the page into an error.
-  const settings = await platform.settingsOrEmpty(claims);
+  const settings = await platform.settingsOrEmpty();
 
   return (
     <>

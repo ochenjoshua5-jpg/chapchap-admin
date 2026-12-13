@@ -5,12 +5,18 @@
 begin;
 
 -- ---------------------------------------------------------------- state additions
--- Server-side moderation runs as chapchap_gateway. Re-declare the 018 write guard
--- so it only constrains *mobile* sessions and still protects every definer sink.
+-- Console commands are SECURITY DEFINER, so their writes run as the owner. Re-declare
+-- the 018 write guard so it only constrains *mobile* sessions and still protects
+-- every definer sink.
 create or replace function cc_private.guard_mobile() returns trigger language plpgsql security definer set search_path='' as $$
 begin
-  if current_user='chapchap_gateway' or current_setting('role',true)='chapchap_gateway' then return new; end if;
-  if auth.uid() is not null and not cc_private.mobile_allowed(true) then
+  if auth.uid() is null then return new; end if;
+  -- Console commands are SECURITY DEFINER, so they insert as their owner, and the
+  -- verification they perform is the gate for staff writes. Mobile definer sinks
+  -- (chat, guest redemption, push registration) still pass through here as the
+  -- signed-in mobile user, so a banned, blocked or suspended account is refused
+  -- no matter which definer function it calls.
+  if not cc_private.is_staff() and not cc_private.mobile_allowed(true) then
     raise insufficient_privilege using message='mobile writes restricted';
   end if;
   if tg_table_name='chapchap_profiles' then
@@ -42,7 +48,7 @@ language sql stable security definer set search_path='' as $$
       (banned or deleted_at is not null or (writing and (blocked or suspended_until>now()))))
     and (not writing or exists(select from public.chapchap_platform_settings where not maintenance))
 $$;
-revoke all on function cc_private.mobile_allowed(boolean) from public,anon,authenticated,chapchap_gateway;
+revoke all on function cc_private.mobile_allowed(boolean) from public,anon;
 grant execute on function cc_private.mobile_allowed(boolean) to authenticated;
 
 -- Moderator-hidden or deleted messages disappear for participants too.
@@ -532,9 +538,22 @@ do $$ declare f regprocedure; begin
     if exists(select from pg_roles where rolname='service_role') then
       execute format('revoke all on function %s from service_role',f);
     end if;
-    execute format('grant execute on function %s to chapchap_gateway',f);
+    execute format('grant execute on function %s to authenticated',f);
   end loop;
 end $$;
 revoke all on function cc_private.global_staff(),cc_private.in_scope(uuid),cc_private.report_in_scope(uuid)
-  from public,anon,authenticated,chapchap_gateway;
+  from public,anon;
+-- ACL sweep (see 018): console RPCs are executable only by a signed-in session.
+do $$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef and p.proname like 'chapchap\_admin\_%' loop
+    execute format('revoke all on function %s from public,anon',f);
+    if exists(select from pg_roles where rolname='service_role') then
+      execute format('revoke all on function %s from service_role',f);
+    end if;
+    execute format('grant execute on function %s to authenticated',f);
+  end loop;
+end $$;
+
 commit;

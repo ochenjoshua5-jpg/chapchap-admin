@@ -17,8 +17,8 @@ export const metadata: Metadata = { title: "Community guidelines" };
 export const dynamic = "force-dynamic";
 
 export default async function GuidelinesPage() {
-  const { session, claims } = await permissionPage("announcements.publish");
-  const result = await platform.guidelines(claims);
+  const { session } = await permissionPage("announcements.publish");
+  const result = await platform.guidelines();
   const versions = result.data ?? [];
   const current = versions.find((version) => version.published);
 

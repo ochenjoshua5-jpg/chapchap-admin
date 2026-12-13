@@ -14,8 +14,8 @@ export const metadata: Metadata = { title: "Oversight audit" };
 export const dynamic = "force-dynamic";
 
 export default async function OversightAuditPage() {
-  const { session, claims } = await pageContext();
-  const result = await data.oversightAudit(claims);
+  const { session } = await pageContext();
+  const result = await data.oversightAudit();
 
   return (
     <>

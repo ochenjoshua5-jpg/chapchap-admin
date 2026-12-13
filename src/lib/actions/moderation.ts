@@ -5,13 +5,13 @@ import { z } from "zod";
 
 import { ActionDenied, guardedAction } from "@/lib/actions/guard";
 import { can } from "@/lib/auth/policy";
-import { gatewayQuery } from "@/lib/gateway/client";
+import { adminQuery } from "@/lib/gateway/client";
 
 /**
  * Moderation commands. Every action:
  *   1. re-verifies session + TOTP + role permission (guardedAction),
  *   2. validates its payload with zod,
- *   3. calls exactly one audited gateway RPC, which re-authorizes in Postgres.
+ *   3. calls exactly one audited console RPC, which re-authorizes in Postgres.
  * No action touches tables directly, and every one demands a written reason so
  * the audit log is useful months later.
  *
@@ -85,7 +85,7 @@ export const profileAction = guardedAction({
       untilAt = at.toISOString();
     }
 
-    await gatewayQuery(ctx.claims, "chapchap_admin_profile", { target, op, why, until_at: untilAt });
+    await adminQuery("chapchap_admin_profile", { target, op, why, until_at: untilAt });
     revalidatePath("/admin/users");
     revalidatePath(`/admin/users/${target}`);
     return { op };
@@ -102,7 +102,7 @@ export const editProfileAction = guardedAction({
   }),
   handler: async (ctx, input) => {
     const { target, display_name, description, reason: why } = input as { target: string; display_name: string; description?: string; reason: string };
-    await gatewayQuery(ctx.claims, "chapchap_admin_profile_edit", { target, new_name: display_name, new_description: description || null, why });
+    await adminQuery("chapchap_admin_profile_edit", { target, new_name: display_name, new_description: description || null, why });
     revalidatePath(`/admin/users/${target}`);
     return { target };
   },
@@ -115,7 +115,7 @@ export const postAction = guardedAction({
     const { target, op, reason: why } = input as { target: string; op: string; reason: string };
     if (["delete", "restore"].includes(op) && !can(ctx.identity.role, "posts.delete")) throw new ActionDenied("forbidden", "Only an admin can delete or restore content.");
     if (["feature", "unfeature"].includes(op) && !can(ctx.identity.role, "posts.feature")) throw new ActionDenied("forbidden", "Only an admin can feature content.");
-    await gatewayQuery(ctx.claims, "chapchap_admin_post", { target, op, why });
+    await adminQuery("chapchap_admin_post", { target, op, why });
     revalidatePath("/admin/posts");
     revalidatePath(`/admin/posts/${target}`);
     return { op };
@@ -127,7 +127,7 @@ export const mediaAction = guardedAction({
   schema: z.object({ target: uuid, op: z.enum(["hide", "restore"]), reason: reasonField }),
   handler: async (ctx, input) => {
     const { target, op, reason: why } = input as { target: string; op: string; reason: string };
-    await gatewayQuery(ctx.claims, "chapchap_admin_media", { target, op, why });
+    await adminQuery("chapchap_admin_media", { target, op, why });
     revalidatePath("/admin/media");
     return { op };
   },
@@ -138,7 +138,7 @@ export const assignReportAction = guardedAction({
   schema: z.object({ target: uuid, assignee: z.string().uuid().or(z.literal("")).optional(), reason: reasonField }),
   handler: async (ctx, input) => {
     const { target, assignee, reason: why } = input as { target: string; assignee?: string; reason: string };
-    await gatewayQuery(ctx.claims, "chapchap_admin_report_assign", { target, assignee: assignee || null, why });
+    await adminQuery("chapchap_admin_report_assign", { target, assignee: assignee || null, why });
     revalidatePath("/admin/reports");
     revalidatePath(`/admin/reports/${target}`);
     return { assigned: assignee || null };
@@ -158,7 +158,7 @@ export const decideReportAction = guardedAction({
     const parsed = input as { target: string; kind: "report" | "appeal"; decision: string; response: string; reason: string };
     if (parsed.kind === "appeal" && !["upheld", "reversed"].includes(parsed.decision)) throw new ActionDenied("conflict", "An appeal is upheld or reversed.");
     if (parsed.kind === "report" && !["resolved", "dismissed"].includes(parsed.decision)) throw new ActionDenied("conflict", "A report is resolved or dismissed.");
-    await gatewayQuery(ctx.claims, "chapchap_admin_case", { target: parsed.target, kind: parsed.kind, decision: parsed.decision, response: parsed.response, why: parsed.reason });
+    await adminQuery("chapchap_admin_case", { target: parsed.target, kind: parsed.kind, decision: parsed.decision, response: parsed.response, why: parsed.reason });
     revalidatePath("/admin/reports");
     revalidatePath(`/admin/reports/${parsed.target}`);
     return { decision: parsed.decision };
@@ -170,7 +170,7 @@ export const messageAction = guardedAction({
   schema: z.object({ target: uuid, op: z.enum(["hide", "delete", "restore"]), reason: reasonField }),
   handler: async (ctx, input) => {
     const { target, op, reason: why } = input as { target: string; op: string; reason: string };
-    await gatewayQuery(ctx.claims, "chapchap_admin_message", { target, op, why });
+    await adminQuery("chapchap_admin_message", { target, op, why });
     revalidatePath("/admin/messages");
     return { op };
   },

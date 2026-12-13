@@ -36,7 +36,7 @@ language sql stable security definer set search_path='' as $$
       (banned or deleted_at is not null or (writing and suspended_until>now())))
     and (not writing or exists(select from public.chapchap_platform_settings where not maintenance))
 $$;
-revoke all on function cc_private.mobile_allowed(boolean) from public,anon,authenticated,chapchap_gateway;
+revoke all on function cc_private.mobile_allowed(boolean) from public,anon;
 grant execute on function cc_private.mobile_allowed(boolean) to authenticated;
 create function public.chapchap_admin_profile(target uuid, op text, why text, until_at timestamptz default null)
 returns void language plpgsql security definer set search_path='' as $$
@@ -65,5 +65,5 @@ begin
     'suspended_until',p.suspended_until,'banned',p.banned,'deleted_at',p.deleted_at));
 end $$;
 revoke all on function public.chapchap_admin_profile(uuid,text,text,timestamptz) from public,anon,authenticated;
-grant execute on function public.chapchap_admin_profile(uuid,text,text,timestamptz) to chapchap_gateway;
+grant execute on function public.chapchap_admin_profile(uuid,text,text,timestamptz) to authenticated;
 commit;

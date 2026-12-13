@@ -31,7 +31,7 @@ revoke select on public.chapchap_announcements from authenticated;
 drop policy if exists cc_announcements_read on public.chapchap_announcements;
 grant select on public.chapchap_announcements,public.chapchap_platform_settings to authenticated;
 drop policy if exists cc_guidelines_read on public.chapchap_guidelines;
-revoke all on public.chapchap_guidelines from public,anon,authenticated,chapchap_gateway;
+revoke all on public.chapchap_guidelines from public,anon;
 drop table if exists public.chapchap_guidelines;
 
 drop function if exists cc_private.school_open(uuid);

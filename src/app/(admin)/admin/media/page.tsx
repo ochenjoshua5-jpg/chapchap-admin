@@ -17,8 +17,8 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (value: string | string[] | undefined) => (typeof value === "string" && value ? value : undefined);
 
 export default async function MediaPage({ searchParams }: { searchParams: Search }) {
-  const [{ session, claims }, params] = await Promise.all([pageContext(), searchParams]);
-  const result = await data.blobs(claims, { state: one(params.state), cursor: one(params.cursor) });
+  const [{ session }, params] = await Promise.all([pageContext(), searchParams]);
+  const result = await data.blobs({ state: one(params.state), cursor: one(params.cursor) });
 
   return (
     <>

@@ -23,8 +23,8 @@ export const dynamic = "force-dynamic";
 
 export default async function UserDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const { session, claims } = await pageContext();
-  const result = await data.user(claims, id);
+  const { session } = await pageContext();
+  const result = await data.user(id);
   if (result.error === "forbidden" || result.error === "invalid") notFound();
   if (result.error) {
     return (
@@ -209,7 +209,7 @@ export default async function UserDetailPage({ params }: { params: Promise<{ id:
           <div>
             <AlertTitle>The command centre never holds a service-role key</AlertTitle>
             <AlertDescription className="mt-1">
-              Every read and command above runs as your own staff identity through the gateway role, and Postgres re-authorizes each one. A UI bug cannot widen
+              Every read and command above is made with your own signed-in session, and Postgres re-authorizes each one in place. A UI bug cannot widen
               your access.
             </AlertDescription>
           </div>

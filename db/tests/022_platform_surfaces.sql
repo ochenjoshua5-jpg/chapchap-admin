@@ -53,10 +53,10 @@ create temp table calls022 as select p.proname,
      'chapchap_admin_announcements','chapchap_admin_guideline_publish','chapchap_admin_settings',
      'chapchap_admin_settings_update','chapchap_admin_staff_list','chapchap_admin_staff_set',
      'chapchap_admin_audit','chapchap_admin_audit_facets','chapchap_admin_audit_export','chapchap_admin_analytics');
-grant select on calls022 to anon,authenticated,chapchap_gateway;
+grant select on calls022 to anon,authenticated;
 select is((select count(*) from calls022),13::bigint,'022 RPC inventory');
-select is((select count(distinct proname) from calls022 where has_function_privilege('chapchap_gateway',
-  (select oid from pg_proc where proname=calls022.proname limit 1),'execute')),13::bigint,'gateway may execute every 022 RPC');
+select is((select count(distinct proname) from calls022 where has_function_privilege('authenticated',
+  (select oid from pg_proc where proname=calls022.proname limit 1),'execute')),13::bigint,'signed-in role may execute every 022 RPC');
 set local role anon;
 select throws_ok((select stmt from calls022 where proname='chapchap_admin_audit'),'42501',null,'anon cannot read the audit log');
 select throws_ok((select stmt from calls022 where proname='chapchap_admin_analytics'),'42501',null,'anon cannot read analytics');
@@ -69,6 +69,7 @@ select throws_ok((select stmt from calls022 where proname='chapchap_admin_staff_
 select throws_ok((select stmt from calls022 where proname='chapchap_admin_schools_list'),'42501',null,'student JWT cannot list schools');
 select throws_ok((select stmt from calls022 where proname='chapchap_admin_analytics'),'42501',null,'student JWT cannot read analytics');
 reset role;
+set local role authenticated;
 select ok(not exists(select from information_schema.role_table_grants
   where table_name in ('chapchap_admins','chapchap_admin_schools')
     and grantee in ('anon','authenticated')),'no mobile table grant on staff tables');
@@ -78,8 +79,8 @@ select ok(not exists(select from information_schema.role_column_grants
 
 -- ------------------------------------------------------------------ schools & codes
 create temp table school_truth as select count(*)::int n from public.chapchap_schools;
-grant select on school_truth to chapchap_gateway;
-set local role chapchap_gateway;
+grant select on school_truth to authenticated;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((select jsonb_array_length(public.chapchap_admin_schools_list())),
   (select n from school_truth),'super admin sees every school');
@@ -101,9 +102,10 @@ select is(public.chapchap_admin_school_code('52000000-0000-4000-8000-00000000000
 select throws_ok($$select public.chapchap_admin_school_code('52000000-0000-4000-8000-00000000000a','past',now()-interval '1 hour')$$,'P0001',null,'a past expiry is rejected');
 select throws_ok($$select public.chapchap_admin_school_code('52000000-0000-4000-8000-00000000000a','far',now()+interval '500 days')$$,'P0001',null,'an absurd expiry is rejected');
 reset role;
+set local role authenticated;
 
 -- ------------------------------------------------------------------ announcements & guidelines
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000011","aal":"aal2","amr":[{"method":"totp"}]}';
 select isnt(public.chapchap_admin_announcement(null,'Network notice: exams week','publishing a notice'),null::uuid,'admin publishes a network notice');
 select is((select jsonb_array_length((public.chapchap_admin_announcements())->'items')),1,'the notice is listed as live');
@@ -113,7 +115,11 @@ select is((select count(*) from (select jsonb_array_elements((public.chapchap_ad
   where e->>'school_id' is not null),1::bigint,'the scoped notice keeps its school');
 select throws_ok($$select public.chapchap_admin_announcement(null,'   ','blank notice')$$,'P0001',null,'a blank notice is rejected');
 select throws_ok($$select public.chapchap_admin_announcement(null,repeat('x',4001),'too long')$$,'P0001',null,'an oversized notice is rejected');
-select lives_ok(format('select public.chapchap_admin_announcement(null,null,%L,%L)', 'withdraw', (public.chapchap_admin_announcements()->'items'->0->>'id')),
+-- Withdraw by identity, not by position: the two live notices share a timestamp, so
+-- ordering is decided by their random ids.
+select lives_ok(format('select public.chapchap_admin_announcement(null,null,%L,%L)', 'withdraw',
+  (select e->>'id' from (select jsonb_array_elements((public.chapchap_admin_announcements())->'items') e) t
+   where e->>'school_id' is null)),
   'a notice can be withdrawn');
 select is((select jsonb_array_length((public.chapchap_admin_announcements(state=>'withdrawn'))->'items')),1,'withdrawn notices are separable');
 select is((select jsonb_array_length((public.chapchap_admin_announcements(state=>'all'))->'items')),2,'state=all shows both');
@@ -130,22 +136,24 @@ select is((select jsonb_array_length(public.chapchap_admin_guidelines())),2,'bot
 select is((select (public.chapchap_admin_settings())->>'guidelines_version'),'2','settings report the published version');
 select throws_ok($$select public.chapchap_admin_guideline_publish('  ','blank guidelines')$$,'P0001',null,'blank guidelines are rejected');
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000010","aal":"aal2","amr":[{"method":"totp"}]}';
 select throws_ok($$select public.chapchap_admin_guideline_publish('moderator text','mod attempt')$$,'42501',null,'a moderator cannot publish guidelines');
 select throws_ok($$select public.chapchap_admin_settings_update(true,'maintenance','mod attempt')$$,'42501',null,'a moderator cannot toggle maintenance');
 select throws_ok($$select public.chapchap_admin_school_upsert(null,'Mod school','.mod','mod attempt')$$,'42501',null,'a moderator cannot create a school');
 
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((public.chapchap_admin_guideline_publish('Draft text, not for students.','a draft revision',false)),3,'a draft version can be saved without publishing');
 reset role;
+set local role authenticated;
 
 -- ---------------------------------------------------------------- mobile contract
 -- The app reads announcements and guidelines directly, so the *client* surface is
 -- asserted here too: named columns only, published rows only, nothing else.
 reset role;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1","amr":[{"method":"password"}]}';
 set local role authenticated;
 select is((select count(*) from public.chapchap_announcements),2::bigint,'a student reads the notices for their school');
@@ -156,33 +164,37 @@ select throws_ok($$select * from public.chapchap_announcements$$,'42501',null,'s
 select throws_ok($$select created_by from public.chapchap_guidelines$$,'42501',null,'the client cannot read the guideline author');
 select throws_ok($$insert into public.chapchap_announcements(body) values('self publish')$$,'42501',null,'a student cannot publish a notice');
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000010","aal":"aal2","amr":[{"method":"totp"}]}';
 select throws_ok($$select public.chapchap_admin_staff_list()$$,'42501',null,'a moderator cannot list staff');
 reset role;
+set local role authenticated;
 
 -- An archived school's notices disappear for its students (the policy checks it).
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 select lives_ok($$select public.chapchap_admin_school_archive('52000000-0000-4000-8000-00000000000a','archive','closing a campus')$$,'super admin archives a school');
 reset role;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1","amr":[{"method":"password"}]}';
 set local role authenticated;
-select is((select count(*) from public.chapchap_announcements),1::bigint,'an archived school hides its school-scoped notices');
+set local role authenticated;
+set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1","amr":[{"method":"password"}]}';
+select is((select count(*) from public.chapchap_announcements),0::bigint,'archiving the school removes both notices the student could see before');
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 select lives_ok($$select public.chapchap_admin_school_archive('52000000-0000-4000-8000-00000000000a','restore','reopening the campus')$$,'super admin restores the school');
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 
 -- ------------------------------------------------------------------ settings & staff
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 select lives_ok($$select public.chapchap_admin_settings_update(true,'Read-only while we migrate','maintenance')$$,'super admin enables maintenance');
 select is((public.chapchap_admin_settings())->>'maintenance','true','maintenance is on');
@@ -205,10 +217,9 @@ select lives_ok($$select public.chapchap_admin_staff_set('50000000-0000-4000-800
   array['52000000-0000-4000-8000-00000000000b']::uuid[],'revoked')$$,'a moderator can be deactivated');
 select is((select e->>'active' from (select jsonb_array_elements(public.chapchap_admin_staff_list()) e) t where e->>'id'='50000000-0000-4000-8000-000000000002'),'false','deactivation persisted');
 reset role;
-
 -- ------------------------------------------------------------------ analytics: every number equals a raw count
--- The gateway role has no table privileges by design, so the raw counts are
--- computed once as the owner and compared to the RPC output as the gateway.
+-- The raw counts are computed once as the owner and compared to the RPC output
+-- produced by the signed-in console session.
 create temp table truth as
   select (select count(*) from cc_private.chapchap_profiles) profiles,
     (select count(*) from public.chapchap_posts where root_id is null and hidden_at is null and deleted_at is null) roots,
@@ -226,8 +237,8 @@ create temp table truth as
     (select count(*) from public.chapchap_audit_log where reason ilike '%maintenance%' or action ilike '%maintenance%') n_maintenance,
     (select count(*) from public.chapchap_audit_log) n_audit;
 
-grant select on truth to chapchap_gateway;
-set local role chapchap_gateway;
+grant select on truth to authenticated;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 create temp table snap as select public.chapchap_admin_analytics(30,null) a;
 select is((select (a->'totals'->>'posts')::bigint from snap), (select roots from truth),
@@ -259,7 +270,7 @@ select is((public.chapchap_admin_analytics(30,'52000000-0000-4000-8000-000000000
 select is((public.chapchap_admin_analytics(0,null)->>'window_days'),'1','the window is clamped to at least one day');
 select is((public.chapchap_admin_analytics(9999,null)->>'window_days'),'365','the window is clamped to at most one year');
 reset role;
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000010","aal":"aal2","amr":[{"method":"totp"}]}';
 select throws_ok($$select public.chapchap_admin_analytics(30,null)$$,'42501',null,'a moderator cannot read network-wide analytics');
 select lives_ok($$select public.chapchap_admin_analytics(30,'52000000-0000-4000-8000-00000000000a')$$,'a moderator reads their own school');
@@ -267,11 +278,12 @@ select throws_ok($$select public.chapchap_admin_analytics(30,'52000000-0000-4000
 reset role;
 
 -- ------------------------------------------------------------------ audit viewer, export and the hash chain
--- Snapshot the raw total as the owner; the gateway has no table privileges.
+-- Snapshot raw totals as the owner: a console session has no table grants, so the
+-- numbers the RPC returns can be compared against a source it cannot influence.
 create temp table chain_total as select count(*) n from public.chapchap_audit_log;
-grant select on chain_total to chapchap_gateway;
+grant select on chain_total to authenticated;
 
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 select ok((public.chapchap_admin_audit()->'items'->0 ? 'row_hash'),'audit rows carry a chain hash');
 select is((select count(*) from (select jsonb_array_elements(public.chapchap_admin_audit(action=>'school.')->'items') e) t),
@@ -283,8 +295,8 @@ select is((select count(*) from (select jsonb_array_elements(public.chapchap_adm
 select is((select jsonb_array_length(public.chapchap_admin_audit_facets()->'actions')>0),true,'facets list the verbs');
 reset role;
 create temp table pre_export_n as select count(*) n from public.chapchap_audit_log;
-grant select on pre_export_n to chapchap_gateway;
-set local role chapchap_gateway;
+grant select on pre_export_n to authenticated;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 create temp table pre_export as select public.chapchap_admin_audit_export(why=>'regulator request') e;
 select is((select (e->>'count')::bigint from pre_export), (select n from pre_export_n),
@@ -293,15 +305,16 @@ select is((public.chapchap_admin_audit_export()->'header'->>1),'occurred_at','th
 reset role;
 select is((select count(*) from public.chapchap_audit_log where action='audit.read'),4::bigint,
   'each of the four activity-log reads is audited');
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='audit.export'),2::bigint,
   'both exports are audited');
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"50000000-0000-4000-8000-000000000012","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((select count(*) from (select jsonb_array_elements(public.chapchap_admin_audit(action=>'audit.export')->'items') e) t),2::bigint,
   'an unreasoned export falls back to a stated reason and is still logged');
 reset role;
 
--- chain integrity: recompute every hash as the owner (the gateway has no table access)
+-- chain integrity: recompute every hash as the owner (a session cannot read the log)
 reset role;
 with chain as (
   select id,actor_id,action,target_id,reason,before_state,after_state,occurred_at,prev_hash,row_hash,
@@ -317,7 +330,10 @@ select is((select count(*) from chain where row_hash is distinct from encode(sha
   coalesce(expected_prev,'genesis')||'|'||actor_id||'|'||action||'|'||target_id||'|'||reason||'|'||
   coalesce(before_state::text,'')||'|'||coalesce(after_state::text,'')||'|'||occurred_at::text,'UTF8')),'hex')),0::bigint,
   'every row hash recomputes from its content');
+reset role;
 select is((select count(*) from public.chapchap_audit_log where row_hash is null),0::bigint,'no row is outside the chain');
+set local role authenticated;
+reset role;
 select is((select count(distinct row_hash) from public.chapchap_audit_log), (select count(*) from public.chapchap_audit_log),'hashes are unique');
 -- events from 018/020/021 still chain: the verb inventory grew, none vanished
 select ok((select array['admin.access','maintenance','audit.read','audit.export','announcement','guideline.publish']

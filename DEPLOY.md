@@ -4,8 +4,8 @@ This runbook is for a **staging-first** deployment. Nothing here has been applie
 to a production project. The database side is `APPLY.md`; this file covers the
 app, the secrets it needs, the headers it must ship, and how to undo a release.
 
-Read `APPLY.md` first: the app is useless — and refuses to start — without a
-gateway login that can `SET ROLE chapchap_gateway`.
+Read `APPLY.md` first: the app is useless without migrations 018–022 applied,
+because every screen it renders is a console RPC that lives there.
 
 ## 1. Prerequisites
 
@@ -13,41 +13,46 @@ gateway login that can `SET ROLE chapchap_gateway`.
 |---|---|---|
 | PostgreSQL 15+ with migrations 001–017 applied | The command centre is additive on top of the mobile schema | `select count(*) from supabase_migrations.schema_migrations;` |
 | `018`–`022` applied | All console RPCs live there | `select proname from pg_proc where proname like 'chapchap_admin_%';` |
-| A `chapchap_gateway` role (NOLOGIN) | The only role the app may assume | `select rolcanlogin from pg_roles where rolname='chapchap_gateway';` → `f` |
-| That role's JWT as a server secret | PostgREST derives the SQL role from the token; no header can promote an anon request | `select distinct role from …` is not enough — prove it with the refusal test in §6 |
-| Supabase project (Auth + PostgREST) | Sign-in, TOTP, session refresh | `curl -s $NEXT_PUBLIC_SUPABASE_URL/auth/v1/health` |
-| One staff identity with TOTP enrolled | Bootstrap (see `APPLY.md`) | Sign in and land on `/mfa`, then `/admin` |
+| No `chapchap_gateway` role | Authorization is per session, not per role | `select 1 from pg_roles where rolname='chapchap_gateway';` → 0 rows |
+| Supabase project (Auth + PostgREST) | Sign-in, second factor, session refresh | `curl -s $NEXT_PUBLIC_SUPABASE_URL/auth/v1/health` |
+| One staff identity with a second factor enrolled | Bootstrap (see `APPLY.md`) | Sign in, land on `/mfa`, then `/admin` |
 
-How the token works (this is the whole security model on the deployed stack):
+How authorization works (this is the whole security model on the deployed stack):
 
-1. The console sends `Authorization: Bearer <CHAPCHAP_GATEWAY_KEY>` to
-   `/rest/v1/rpc/<allow-listed function>`; PostgREST runs the request as the SQL
-   role named in that token's `role` claim — `chapchap_gateway`.
-2. The *operator's* verified claims travel alongside as `request.jwt.claim.*`
-   headers, which PostgREST applies to that one transaction, so `auth.uid()` and
-   `auth.jwt()` see the operator — never the web request's own JSON.
-3. The migrations grant these functions to `chapchap_gateway` only, so the same
-   request with the anon key (or a student JWT) is a 401/403. §6 proves it.
+1. An admin signs in through **Supabase Auth** (`@supabase/ssr`); the browser holds
+   the session cookie, never a privileged key.
+2. Server code calls `/rest/v1/rpc/<allow-listed function>` **with that session**.
+   PostgREST derives the SQL role (`authenticated`) and the JWT from the same
+   token, so inside the transaction `auth.uid()` and `auth.jwt()` *are* the
+   operator. Nothing is forwarded from the request body, so no header or form field
+   can assert someone else's identity.
+3. Every console RPC is `security definer`, `set search_path = ''`, and starts by
+   calling `cc_private.staff_role()` / `cc_private.is_staff()`, which is one
+   predicate:
 
-Because a role token is a bearer credential, treat it like the old login: store it
-as a *Sensitive* Vercel env var, never in the client bundle (`verify:build` fails
-the release if it is), and rotate it by changing the JWT secret and redeploying.
+   ```sql
+   exists (select 1 from public.chapchap_admins where user_id = auth.uid() and active)
+   and coalesce(auth.jwt() ->> 'aal', '') = 'aal2'
+   and not coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false)
+   ```
 
-Mint it with the script (the secret is read from the environment and never
-printed):
+   It then applies the per-school scope check (`cc_private.authorize(school)`) and
+   writes exactly one audit row in the same transaction.
+4. The ACL sweep at the end of 018–022 revokes `PUBLIC`, `anon` and — where it
+   exists — `service_role` from every `chapchap_admin_*` function and grants only
+   `authenticated`. So the same call with an anon key, a student JWT, an aal1
+   session or an out-of-scope moderator is refused. §6 proves it, and
+   `db/tests/024_authorization_matrix.sql` proves it across the whole inventory.
 
-```sh
-PROJECT_JWT_SECRET='<legacy JWT secret>' node scripts/mint-gateway-token.mjs
-# → copy the JWT into CHAPCHAP_GATEWAY_KEY (Sensitive), set CC_GATEWAY_REQUIRED=1,
-#   redeploy. GATEWAY_TOKEN_DAYS defaults to 30.
-```
+There is no gateway role, no minted token and no `CHAPCHAP_GATEWAY_KEY`. The
+`scripts/mint-gateway-token.mjs` script that produced it has been deleted: a
+long-lived bearer credential for a database role was strictly more to leak than a
+user session that the database re-checks on every call.
 
-This requires the project's **legacy JWT secret**. Projects issuing only the
-new-style `sb_publishable_…`/`sb_secret_…` keys do not expose one and take no
-`chapchap_gateway` token, so on those the console cannot reach its RPCs at all —
-enable legacy JWT signing (Settings → API → JWT Settings) or use a project that
-has it.
-`REVOKE … FROM PUBLIC` is already done by the migrations for every RPC.
+The `sb_secret` / service-role key is **not** part of this design either. It is
+server-only and used **only** for Auth admin tasks (inviting a staff member,
+resetting a factor) from the dashboard or a one-off script; no console RPC is ever
+called with it, and the app never reads it (`src/lib/env.ts` rejects it at boot).
 
 ## 2. Environment
 
@@ -57,33 +62,32 @@ missing or looks like a service-role key (`src/lib/env.ts`).
 | Variable | Public? | Notes |
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Project URL. Also the only host allowed in the CSP `connect-src`. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Anon key. A `service_role` JWT or `sb_secret_…` key is rejected at boot. |
-| `CHAPCHAP_GATEWAY_KEY` | **no** | The `chapchap_gateway` role's own JWT. Server-only, the whole privilege boundary. Never a `service_role`/`sb_secret_…` key (boot rejects those). |
-| `CC_GATEWAY_REQUIRED` | no | `1` in deployments: refuse to boot without `CHAPCHAP_GATEWAY_KEY` instead of degrading to `authenticated`. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Publishable key. A `service_role` JWT or `sb_secret_…` key is rejected at boot. This is the only Supabase key the app reads. |
 | `SUPABASE_JWKS` | no | Optional: pin signing keys instead of JWKS discovery. |
 | `APP_URL` | no | Absolute origin for emailed/auth links and redirect checks. |
 | `CC_DEV_FIXTURES` | no | **Must be unset in deployments.** The fixtures are additionally disabled by `NODE_ENV=production`. |
 
-For Vercel: set all of the above under *Project → Settings → Environment
-Variables*, mark `CHAPCHAP_GATEWAY_KEY` as *Sensitive*, and do not define
-`CC_DEV_FIXTURES` at all (not `0` — absent). The `CHAPCHAP_GATEWAY_PG` /
-`CHAPCHAP_GATEWAY_DATABASE_URL` local-evidence switches are gone: there is one
-transport, the one that works on serverless.
+For Vercel: set the two public Supabase variables under *Project → Settings →
+Environment Variables*, and do not define `CC_DEV_FIXTURES` at all (not `0` —
+absent). There is no privileged credential to add: the admin's own session is the
+credential. The `CHAPCHAP_GATEWAY_PG` / `CHAPCHAP_GATEWAY_DATABASE_URL`
+local-evidence switches are also gone — there is one transport, the one that works
+on serverless.
 
 ## 3. Build and release
 
 ```sh
 npm ci
 npm run typecheck                 # must be clean
-npm test                          # 38 unit tests
+npm test                          # 36 unit tests
 npm run build                     # Next.js production build
 npm run verify:build              # credential audit against .next/
 npm run start                     # or let Vercel serve the build
 ```
 
-`verify:build` is the release gate that matters most: it fails if a gateway
-password, service-role material, a privileged env var name or an admin RPC name
-reaches the client bundle. Run it on the **built** output, not the sources.
+`verify:build` is the release gate that matters most: it fails if service-role or
+`sb_secret` material, a privileged env var name or a console RPC name reaches the
+client bundle. Run it on the **built** output, not the sources.
 
 ## 4. Headers
 
@@ -134,12 +138,11 @@ measure before pushing more than a few hundred audited commands per second.
 ## 6. Post-deploy checks (all read-only)
 
 ```sh
-# 1. The gateway role can call its RPCs but cannot read a table directly.
-#    (Run as the migration owner; `chapchap_gateway` deliberately has no table grants.)
-psql "$OWNER_DSN" -c "set role chapchap_gateway; select * from public.chapchap_admins"   # expect permission denied
+# 1. There is no gateway role left to assume.
+psql "$OWNER_DSN" -c "select 1 from pg_roles where rolname='chapchap_gateway'"   # expect 0 rows
 
-# 2. The same RPC with the *anon* key instead of the gateway key is refused —
-#    this is the deployed-stack version of "the role token is the boundary".
+# 2. A console RPC called with the *anon* key is refused — this is the
+#    deployed-stack version of "the session is the boundary".
 curl -s "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/rpc/chapchap_admin_audit" \
   -H "apikey: $NEXT_PUBLIC_SUPABASE_ANON_KEY" -H "authorization: Bearer $NEXT_PUBLIC_SUPABASE_ANON_KEY" \
   -H 'content-type: application/json' -d '{}'                                       # expect 401/403/404
@@ -192,7 +195,7 @@ Live now, and what is still missing.
 | Git link | `ochenjoshua5-jpg/chapchap-admin`, production branch `main` |
 | Production commit | `3897aa3` (this branch, `arena/e0486ff5-chapchap-admin`) |
 | Env set | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Sensitive) |
-| Env **not** set | `CHAPCHAP_GATEWAY_KEY`, `CC_GATEWAY_REQUIRED`, `SUPABASE_JWKS`, `APP_URL`, `CC_DEV_FIXTURES` |
+| Env **not** set | `SUPABASE_JWKS`, `APP_URL`, `CC_DEV_FIXTURES` |
 
 Verified against the live deployment:
 
@@ -204,24 +207,28 @@ Verified against the live deployment:
   `-ochenjoshua5-5227` alias is *behind Vercel's own SSO* (team deployment
   protection), so share the clean project domain above.
 
-**Why sign-in cannot succeed yet.** Two independent blockers, both outside the
-repository:
+**Why sign-in cannot succeed yet.** One blocker, outside the repository:
 
-1. **No database for this console.** The Supabase org has no project holding
-   migrations 001–022 (the only project is paused and not reachable through the
-   connector; project creation is at the org's active-project limit). The prod
-   env points at the mobile project `ttvlxrordwzsfuekxtpm`, where 018–022 do not
-   exist and, per `APPLY.md`, must not be applied without the 001–017 ownership
-   and staging review.
-2. **No `chapchap_gateway` role token.** That project uses new-style
-   `sb_publishable_…`/`sb_secret_…` API keys, so there is no legacy JWT secret to
-   mint a `role: chapchap_gateway` token from. Without it every console RPC is
-   refused by design (`CC_GATEWAY_REQUIRED=1` would make that a boot failure
-   instead of a half-working console).
+**No database for this console.** The Supabase org has no project holding
+migrations 001–022 (the only project is paused and not reachable through the
+connector; project creation is at the org's active-project limit). The prod env
+points at the mobile project `ttvlxrordwzsfuekxtpm`, where 018–022 do not exist
+and, per `APPLY.md`, must not be applied without the 001–017 ownership and staging
+review.
 
-To finish, either (a) point this project at a Supabase project that has 001–022
-applied and a legacy JWT secret, then set `CHAPCHAP_GATEWAY_KEY` +
-`CC_GATEWAY_REQUIRED=1` and redeploy, or (b) enable legacy JWT signing for
-`ttvlxrordwzsfuekxtpm`, apply `db/proposed/018…022` there in order after the
-staging review in `APPLY.md`, mint the role token, and set the same two
-variables.
+This blocker is now a *database* blocker and nothing else. Before this change the
+same project was also unable to host the console because it issues only the
+new-style `sb_publishable_…`/`sb_secret_…` keys and therefore had no legacy JWT
+secret to mint a `chapchap_gateway` token from. That dependency is gone: the
+console now needs only a project URL and a publishable key, plus an admin identity
+with a second factor.
+
+To finish: apply `db/proposed/018…022` in order to a project that has 001–017
+(after the staging review in `APPLY.md`), set `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_ANON_KEY`, provision the first `super_admin` row in an
+audited transaction (`APPLY.md`), and redeploy. Nothing else is configured.
+
+The database side is proved without any hosted project: `.github/workflows/db.yml`
+starts a disposable Supabase stack, applies 001–022 in order and runs
+`supabase test db`, which executes `db/tests/018…022` plus the authorization
+matrix in `db/tests/024_authorization_matrix.sql`.

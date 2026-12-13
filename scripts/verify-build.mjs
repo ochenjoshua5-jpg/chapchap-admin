@@ -7,14 +7,18 @@
  * naive grep is not evidence. We assert, instead:
  *
  *  CLIENT (shipped to browsers, .next/static) — nothing privileged at all:
- *    - no gateway password / no connection string
- *    - no privileged env var name (gateway DSN, service role, secret key, JWKS)
- *    - no `pg` driver or gateway RPC names
+ *    - no privileged env var name (service role, secret key, JWKS)
+ *    - no `pg` driver or console RPC names
+ *    - no service-role/secret key material
  *  SERVER (.next/server) — may reference env var *names*, never values:
- *    - no gateway password, no service-role/secret key material
+ *    - no service-role/secret key material
  *  SOURCE — the service-role key cannot be selected by config:
- *    - no NEXT_PUBLIC_*SERVICE|SECRET|GATEWAY|PASSWORD* variable anywhere
- *    - only .env.example documents the privileged variables
+ *    - no NEXT_PUBLIC_*SERVICE|SECRET|PASSWORD* variable anywhere
+ *    - only .env.example documents the remaining optional variables
+ *
+ * Note what is *no longer* checked: there is no gateway role token. Console RPCs
+ * are called with the admin's own Supabase session, so the interesting assertion
+ * is now that no privileged key reaches the client at all.
  */
 import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
@@ -22,12 +26,7 @@ import path from "node:path";
 
 const root = process.cwd();
 const buildDir = path.join(root, ".next");
-// The one privileged credential the deployed app carries. Every check below is
-// about *this value* and the names around it, so read it from the same variable
-// the server reads (never print it).
-const gatewayKey = (process.env.CHAPCHAP_GATEWAY_KEY ?? "").trim();
-
-const PRIVILEGED_NAMES = ["CHAPCHAP_GATEWAY_KEY", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_JWKS"];
+const PRIVILEGED_NAMES = ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_JWKS"];
 const ADMIN_RPCS = ["chapchap_admin_dm", "chapchap_admin_access", "chapchap_admin_school_code"];
 // A real service-role JWT payload decodes to {"role":"service_role"}; the secret
 // key format is a long sb_secret_ token (the prefix alone appears in SDK docs).
@@ -66,12 +65,10 @@ async function scan(scope, dir, { allowNames }) {
     files += 1;
     const text = await readFile(file, "utf8");
     const rel = path.relative(root, file);
-    if (gatewayKey.length >= 8 && text.includes(gatewayKey)) found.password.push(rel);
     for (const name of PRIVILEGED_NAMES) if (text.includes(name)) found.names.push(`${rel}:${name}`);
     for (const rpc of ADMIN_RPCS) if (text.includes(rpc)) found.rpcs.push(`${rel}:${rpc}`);
     if (SUBSTANTIVE.some((pattern) => pattern.test(text))) found.secrets.push(rel);
   }
-  check(scope, found.password.length === 0, `${files} files contain no gateway key (${found.password.length})`);
   check(scope, found.secrets.length === 0, `no service-role/secret key material (${found.secrets.slice(0, 3).join(", ") || "none"})`);
   if (!allowNames) {
     check(scope, found.names.length === 0, `no privileged env var names (${found.names.slice(0, 3).join(", ") || "none"})`);
@@ -91,10 +88,15 @@ function grepFiles(args) {
   }
 }
 
-const sources = grepFiles(["-rIl", "-E", "NEXT_PUBLIC_[A-Z0-9_]*(SERVICE|SECRET|GATEWAY|PASSWORD|PRIVATE)", "src", "scripts", "next.config.ts"]);
+const sources = grepFiles(["-rIl", "-E", "NEXT_PUBLIC_[A-Z0-9_]*(SERVICE|SECRET|PASSWORD|PRIVATE)", "src", "scripts", "next.config.ts"]);
 check("source", sources === "", `no NEXT_PUBLIC_* variable can hold a privileged secret (${sources || "none"})`);
 
-const serviceRoleRefs = grepFiles(["-rIl", "-E", "createClient\\([^)]*SERVICE|serviceRoleKey", "src"]);
+// The gateway token is gone; the remaining question is whether any code path can
+// build a client from a service-role key. This very file names the patterns it
+// searches for, so it is excluded from its own scan.
+// `src/lib/env.ts` *names* the `sb_secret_` prefix only to reject it, so the scan
+// looks for a client actually constructed from a privileged key.
+const serviceRoleRefs = grepFiles(["-rIl", "-E", "createClient\\([^)]*(SERVICE_ROLE|serviceRoleKey|sb_secret)|serviceRoleKey[\\s:=]", "src", "scripts", "--exclude=verify-build.mjs"]);
 check("source", serviceRoleRefs === "", `no code path builds a service-role client (${serviceRoleRefs || "none"})`);
 
 const envFiles = grepFiles(["-rl", "-E", ".", ".env.example"]).split("\n").filter(Boolean);

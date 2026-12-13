@@ -18,8 +18,8 @@ export const metadata: Metadata = { title: "Schools & codes" };
 export const dynamic = "force-dynamic";
 
 export default async function SchoolsPage() {
-  const { session, claims } = await permissionPage("settings.read");
-  const result = await platform.schools(claims);
+  const { session } = await permissionPage("settings.read");
+  const result = await platform.schools();
   const schools = result.data ?? [];
   const active = schools.filter((school) => !school.archived_at);
 

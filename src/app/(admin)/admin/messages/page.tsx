@@ -21,10 +21,10 @@ type Search = Promise<Record<string, string | string[] | undefined>>;
 const one = (value: string | string[] | undefined) => (typeof value === "string" && value ? value : undefined);
 
 export default async function ConversationsPage({ searchParams }: { searchParams: Search }) {
-  const [{ session, claims }, params, schools] = await Promise.all([pageContext(), searchParams, listSchools()]);
+  const [{ session }, params, schools] = await Promise.all([pageContext(), searchParams, listSchools()]);
   // Listing conversations discloses who is talking to whom, so it is a private read
   // in the same sense as the messages themselves and is logged by the database.
-  const result = await data.conversations(claims, { q: one(params.q), school: one(params.school), cursor: one(params.cursor) });
+  const result = await data.conversations({ q: one(params.q), school: one(params.school), cursor: one(params.cursor) });
 
   return (
     <>

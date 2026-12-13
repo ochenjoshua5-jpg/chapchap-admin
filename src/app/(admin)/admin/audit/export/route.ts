@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { gatewayClaims } from "@/lib/auth/claims";
 import { can } from "@/lib/auth/policy";
 import { readSession } from "@/lib/auth/session";
-import { callGateway } from "@/lib/gateway/client";
+import { adminRpc } from "@/lib/gateway/client";
 import { pruneRateLimits, rateLimit } from "@/lib/http/rate-limit";
 
 /**
@@ -11,7 +10,7 @@ import { pruneRateLimits, rateLimit } from "@/lib/http/rate-limit";
  *
  * Three independent gates before a byte is produced: a verified AAL2 session, the
  * `audit.read` permission, and a written reason of at least 8 characters. The
- * gateway RPC then re-authorizes, writes the `audit.export` row (with the filters
+ * console RPC then re-authorizes, writes the `audit.export` row (with the filters
  * and row count) and only then returns rows. The response escapes every cell, so
  * a reason containing a comma, quote or newline cannot break the CSV, and a reason
  * starting with `=` or `+` is neutralised against spreadsheet formula injection.
@@ -61,7 +60,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const payload = await callGateway<{ rows?: unknown[][]; count?: number; header?: string[] } | null>(gatewayClaims(session.claims), "chapchap_admin_audit_export", {
+    const payload = await adminRpc<{ rows?: unknown[][]; count?: number; header?: string[] } | null>("chapchap_admin_audit_export", {
       q: url.searchParams.get("q") || null,
       action: action || null,
       actor: actor || null,

@@ -3,7 +3,7 @@ import "server-only";
 /**
  * A deliberately small fixed-window limiter for the expensive, audited endpoints
  * (CSV exports). It is *not* the security boundary — the boundary is the session,
- * the permission and the gateway RPC — it only stops one operator from turning a
+ * the permission and the console RPC — it only stops one operator from turning a
  * single browser into a bulk-export loop.
  *
  * Process-local by design: a multi-instance deployment gets one window per

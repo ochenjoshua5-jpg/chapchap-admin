@@ -20,8 +20,8 @@ export const dynamic = "force-dynamic";
  * writing an audit row.
  */
 export default async function SettingsPage() {
-  const { session, claims } = await permissionPage("maintenance.manage");
-  const result = await platform.settings(claims);
+  const { session } = await permissionPage("maintenance.manage");
+  const result = await platform.settings();
 
   return (
     <>

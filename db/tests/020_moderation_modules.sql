@@ -2,7 +2,7 @@
 begin;
 set local search_path=public,extensions;
 select plan(101);
-do $$ begin if to_regnamespace('extensions') is not null then grant usage on schema extensions to chapchap_gateway, authenticated, anon; end if; end $$;
+do $$ begin if to_regnamespace('extensions') is not null then grant usage on schema extensions to authenticated, anon; end if; end $$;
 
 -- ------------------------------------------------------------------ fixtures
 insert into auth.users(id) select ('20000000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid from generate_series(1,9) i;
@@ -66,7 +66,7 @@ create temp table newcalls as select p.proname,
     'chapchap_admin_report','chapchap_admin_report_assign','chapchap_admin_conversations',
     'chapchap_admin_conversation','chapchap_admin_message','chapchap_admin_conversation_participants',
     'chapchap_admin_dm_export','chapchap_admin_oversight_audit');
-grant select on newcalls to anon,authenticated,chapchap_gateway;
+grant select on newcalls to anon,authenticated;
 select is((select count(*) from newcalls),17::bigint,'new RPC inventory');
 set local role anon;
 select throws_ok(stmt,'42501',null,'anon denied: '||proname) from newcalls;
@@ -75,9 +75,10 @@ set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal2","amr":[{"method":"totp"}]}';
 select throws_ok(stmt,'42501',null,'student denied: '||proname) from newcalls;
 reset role;
+set local role authenticated;
 
 -- ------------------------------------------------------------------ users (moderator, school A only)
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((select jsonb_array_length((public.chapchap_admin_users())->'items')),6,
   'moderator user list is limited to the assigned school');
@@ -121,14 +122,19 @@ select throws_ok($$select public.chapchap_admin_profile('20000000-0000-4000-8000
   '42501',null,'only an admin lifts a suspension');
 reset role;
 update cc_private.chapchap_profiles set suspended_until=null where id='20000000-0000-4000-8000-000000000008';
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
 reset role;
+set local role authenticated;
 
 -- read-only effects of the edit and the block, checked as the migration owner
+reset role;
 select is((select display_name from public.chapchap_profiles where id='20000000-0000-4000-8000-000000000001'),'Student A2',
   'profile edit persisted to the mobile projection');
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='profile.edit'),1::bigint,'profile edit audited once');
+set local role authenticated;
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='profile.block'),1::bigint,'block audited once');
 
 -- a blocked account keeps read access but loses every write, including definer paths
@@ -140,9 +146,10 @@ select throws_ok($$insert into public.chapchap_post_likes(actor_id,post_id) valu
 select throws_ok($$select public.chapchap_chat_send_message('24000000-0000-4000-8000-000000000001','{"text":"x"}')$$,'42501',null,
   'blocked student cannot use the definer chat path');
 reset role;
+set local role authenticated;
 
 -- ------------------------------------------------------------------ posts & media
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((select jsonb_array_length((public.chapchap_admin_posts())->'items')),4,'moderator sees only in-scope posts');
 select is((select jsonb_array_length((public.chapchap_admin_posts(kind=>'comments'))->'items')),1,'kind filter isolates comments');
@@ -160,17 +167,21 @@ select throws_ok($$select public.chapchap_admin_post_detail('22000000-0000-4000-
 select lives_ok($$select public.chapchap_admin_post_detail('22000000-0000-4000-8000-000000000001')$$,'in-scope post context read');
 select throws_ok($$select public.chapchap_admin_blobs()$$,'42501','admin access denied','media inventory is global-only');
 reset role;
+set local role authenticated;
 
 set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000001","role":"authenticated"}';
 select is((select count(*) from public.chapchap_blobs),2::bigint,'media visible in network before moderation');
 reset role;
+set local role authenticated;
 
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000005","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((select jsonb_array_length((public.chapchap_admin_blobs())->'items')),2,'admin sees all media');
 select lives_ok($$select public.chapchap_admin_media('23000000-0000-4000-8000-000000000001','hide','explicit image')$$,
   'admin hides a blob');
+reset role;
+set local role authenticated;
 reset role;
 select is((select count(*) from public.chapchap_audit_log where action='media.hide'),1::bigint,'media hide audited once');
 
@@ -179,9 +190,10 @@ select is((select count(*) from public.chapchap_blobs where id='23000000-0000-40
   'hidden media disappears for the mobile app');
 select is((select count(*) from public.chapchap_blobs),0::bigint,'blob from another school is not visible to this student');
 reset role;
+set local role authenticated;
 
 -- ------------------------------------------------------------------ reports & accountability
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((select jsonb_array_length((public.chapchap_admin_reports())->'items')),1,'moderator sees only single-school reports');
 select is((select count(*) from jsonb_array_elements((public.chapchap_admin_report('26000000-0000-4000-8000-000000000001'))->'context')),
@@ -195,15 +207,17 @@ select throws_ok($$select public.chapchap_admin_report_assign('26000000-0000-400
 reset role;
 select is((select status from public.chapchap_reports where id='26000000-0000-4000-8000-000000000001'),'under_review',
   'assignment moves the report under review');
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='report.assign'),1::bigint,'assignment audited once');
 
 -- ------------------------------------------------------------------ message oversight
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000004","aal":"aal2","amr":[{"method":"totp"}]}';
 select throws_ok($$select public.chapchap_admin_conversations()$$,'42501','admin access denied','moderator cannot list conversations');
 reset role;
+set local role authenticated;
 
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000005","aal":"aal2","amr":[{"method":"totp"}]}';
 select is((select jsonb_array_length((public.chapchap_admin_conversations())->'items')),1,'admin lists conversations');
 select throws_ok($$select public.chapchap_admin_conversation('24000000-0000-4000-8000-000000000001',' ')$$,
@@ -213,17 +227,29 @@ select ok(jsonb_typeof(public.chapchap_admin_dm_export('24000000-0000-4000-8000-
 select lives_ok($$select public.chapchap_admin_message('25000000-0000-4000-8000-000000000001','hide','harassment')$$,
   'admin hides a message');
 reset role;
+set local role authenticated;
 
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='dm.message.hide'),1::bigint,'message hide audited once');
+set local role authenticated;
+reset role;
 select ok((select after_state ? 'convo_id' from public.chapchap_audit_log where action='dm.message.hide'),'audit names the conversation');
+set local role authenticated;
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='dm.export'),1::bigint,'export audited as its own action');
+set local role authenticated;
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='dm.read'),0::bigint,'export is not double-logged as a read');
+set local role authenticated;
+reset role;
 select is((select count(*) from public.chapchap_audit_log where action='dm.conversation'),0::bigint,'rejected metadata read is not audited');
 
-set local role chapchap_gateway;
+set local role authenticated;
 select is((select string_agg(distinct e->>'action',',' order by e->>'action')
   from jsonb_array_elements(public.chapchap_admin_oversight_audit(50)) e),'dm.export,dm.message.hide',
   'oversight audit lists exactly the private-data actions so far');
+reset role;
+set local role authenticated;
 reset role;
 select is((select count(*) from public.chapchap_audit_log where action='dm.audit.read'),1::bigint,'reading the audit is itself audited');
 
@@ -233,11 +259,13 @@ select is((select count(*) from public.chapchap_chat_messages where id='25000000
   'moderator-hidden message disappears for participants');
 select is((select count(*) from public.chapchap_chat_messages),1::bigint,'other messages remain');
 reset role;
+set local role authenticated;
 
 -- ------------------------------------------------------------------ integrity
-set local role chapchap_gateway;
+set local role authenticated;
 set local request.jwt.claims='{"sub":"20000000-0000-4000-8000-000000000005","aal":"aal2","amr":[{"method":"totp"}]}';
-select throws_ok('delete from public.chapchap_audit_log','42501',null,'gateway cannot delete audit rows');
+select throws_ok('delete from public.chapchap_audit_log','42501',null,'a console session cannot delete audit rows');
+-- Prove the log's own trigger, as the owner, so the guarantee survives an ACL mistake.
 reset role;
 select throws_ok('delete from public.chapchap_audit_log','42501','immutable audit log','owner delete blocked by the immutability trigger');
 select * from finish();

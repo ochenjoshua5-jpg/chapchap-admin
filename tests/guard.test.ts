@@ -93,10 +93,10 @@ describe("guardedAction", () => {
     expect(result).toEqual({ ok: false, code: "internal", error: "Something went wrong." });
   });
 
-  it("maps gateway denials without exposing SQL detail", async () => {
-    const { GatewayError } = await import("@/lib/gateway/client");
+  it("maps RPC denials without exposing SQL detail", async () => {
+    const { AdminRpcError } = await import("@/lib/gateway/client");
     getSessionState.mockResolvedValue(okSession("admin"));
-    const handler = vi.fn().mockRejectedValue(new GatewayError("forbidden", "x", "row-level detail"));
+    const handler = vi.fn().mockRejectedValue(new AdminRpcError("forbidden", "x", "row-level detail"));
     const result = await guardedAction({ permission: "users.warn", schema, handler })({ reason: "valid" });
     expect(result).toEqual({ ok: false, code: "forbidden", error: "Not permitted." });
   });

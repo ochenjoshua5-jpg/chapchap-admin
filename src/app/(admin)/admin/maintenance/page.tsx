@@ -17,8 +17,8 @@ export const metadata: Metadata = { title: "Maintenance" };
 export const dynamic = "force-dynamic";
 
 export default async function MaintenancePage() {
-  const { session, claims } = await permissionPage("maintenance.manage");
-  const result = await platform.settings(claims);
+  const { session } = await permissionPage("maintenance.manage");
+  const result = await platform.settings();
 
   return (
     <>

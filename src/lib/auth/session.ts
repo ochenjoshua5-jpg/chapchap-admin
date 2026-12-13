@@ -3,10 +3,10 @@ import "server-only";
 import { cookies } from "next/headers";
 
 import type { MfaStatus, VerifiedClaims } from "@/lib/auth/claims";
-import { gatewayClaims, mfaStatus } from "@/lib/auth/claims";
+import { mfaStatus } from "@/lib/auth/claims";
 import type { StaffIdentity } from "@/lib/auth/policy";
 import { fixturesEnabled, fixtureClaims, fixtureIdentity, isFixtureName } from "@/lib/dev/fixtures";
-import { fetchStaffIdentity, GatewayError } from "@/lib/gateway/client";
+import { fetchStaffIdentity, AdminRpcError } from "@/lib/gateway/client";
 import { createClient } from "@/lib/supabase/server";
 
 export type SessionState =
@@ -31,7 +31,7 @@ export type ClaimSource = () => Promise<VerifiedClaims | null>;
 /**
  * Local evidence runs only: needs a non-production build, CC_DEV_FIXTURES=1, a
  * fixture cookie and *no* Supabase session cookie. Never reachable in production
- * and never able to call the gateway.
+ * and never able to call a console RPC.
  */
 async function fixtureSession(): Promise<VerifiedSession | null> {
   if (!fixturesEnabled()) return null;
@@ -78,13 +78,15 @@ export async function readSession(source?: ClaimSource): Promise<VerifiedSession
   if (mfa !== "verified") return { claims, mfa, email, identity: null, lookup: "ok" };
 
   try {
-    const identity = await fetchStaffIdentity(gatewayClaims(claims));
+    // The whoami RPC runs with this request's session, so it sees exactly the
+    // identity `getClaims()` just verified. No credential is forwarded.
+    const identity = await fetchStaffIdentity(supabase);
     return { claims, mfa, email, identity, lookup: identity ? "ok" : "not_staff" };
   } catch (error) {
-    if (error instanceof GatewayError && error.code === "forbidden") {
+    if (error instanceof AdminRpcError && error.code === "forbidden") {
       return { claims, mfa, email, identity: null, lookup: "not_staff" };
     }
-    console.error("[auth] identity lookup failed", { code: error instanceof GatewayError ? error.code : "unknown" });
+    console.error("[auth] identity lookup failed", { code: error instanceof AdminRpcError ? error.code : "unknown" });
     return { claims, mfa, email, identity: null, lookup: "unavailable" };
   }
 }
@@ -103,11 +105,7 @@ export async function getSessionState(): Promise<SessionState> {
 }
 
 export function isConfigured() {
-  return Boolean(
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) &&
-    Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) &&
-    // Without the gateway role JWT every privileged RPC is refused by design, so
-    // the console is "configured" only when it can actually reach them.
-    Boolean(process.env.CHAPCHAP_GATEWAY_KEY?.trim()),
-  );
+  // Only the public project URL and publishable key are needed: admins sign in
+  // through Supabase Auth and every console RPC authorizes that same session.
+  return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL) && Boolean(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 }

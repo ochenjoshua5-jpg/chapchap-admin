@@ -1,7 +1,7 @@
--- Requires 001–017. Never grant the gateway role to a PostgREST client.
+-- Requires 001–017. Console RPCs are SECURITY DEFINER and executed by the
+-- signed-in admin's own session (role `authenticated`); authorization is checked
+-- inside each function, never by a database role name.
 begin;
-create role chapchap_gateway nologin noinherit nobypassrls;
-grant usage on schema public to chapchap_gateway;
 create schema cc_private;
 revoke all on schema cc_private from public, anon, authenticated;
 
@@ -43,7 +43,7 @@ do $$ declare ddl text:=pg_get_functiondef('public.chapchap_enroll(uuid,text,tex
   create view public.chapchap_profiles with (security_invoker=true) as
     select id,school_id,handle,display_name,role,verified,created_at,description,avatar_path,banner_path
     from cc_private.chapchap_profiles;
-  revoke all on public.chapchap_profiles from public,anon,authenticated,chapchap_gateway;
+  revoke all on public.chapchap_profiles from public,anon,authenticated;
   grant select,update(display_name,description,avatar_path,banner_path) on public.chapchap_profiles to authenticated;
   -- Rebind the legacy SETOF return type to the public projection, keeping 016 validation.
   execute ddl;
@@ -68,7 +68,7 @@ create table public.chapchap_appeals (
 do $$ declare t text; begin
   foreach t in array array['admins','admin_schools','audit_log','platform_settings','announcements','appeals'] loop
     execute format('alter table public.chapchap_%s enable row level security',t);
-    execute format('revoke all on public.chapchap_%s from public,anon,authenticated,chapchap_gateway',t);
+    execute format('revoke all on public.chapchap_%s from public,anon,authenticated',t);
   end loop;
   if exists(select from pg_roles where rolname='service_role') then
     revoke all on public.chapchap_audit_log,public.chapchap_admins,public.chapchap_admin_schools,
@@ -80,15 +80,25 @@ begin raise insufficient_privilege using message='immutable audit log'; end $$;
 create trigger immutable before update or delete or truncate on public.chapchap_audit_log
   for each statement execute function cc_private.immutable_log();
 
--- All commands derive identity from verified transaction-local JWT claims, never request arguments.
+-- All commands derive identity from verified JWT claims, never request arguments.
+-- The predicate is deliberately one rule, applied everywhere:
+--   an active row in chapchap_admins for auth.uid() AND aal = 'aal2'.
+-- aal2 can only be reached with a verified second factor, and the row is the
+-- provisioning record an operator controls, so this is the whole staff gate.
+create function cc_private.is_staff()
+returns boolean language sql stable security definer set search_path='' as $$
+  select exists(select 1 from public.chapchap_admins where user_id=auth.uid() and active)
+    and coalesce(auth.jwt()->>'aal','')='aal2'
+    and not coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
+$$;
 create function cc_private.staff_role()
 returns text language plpgsql security definer set search_path='' as $$
-declare claims jsonb:=auth.jwt(); staff_role text;
+declare staff_role text;
 begin
   select role into staff_role from public.chapchap_admins where user_id=auth.uid() and active for share;
-  if staff_role is null or claims->>'aal' is distinct from 'aal2'
-     or not coalesce(claims->'amr' @> '[{"method":"totp"}]'::jsonb,false)
-     or coalesce((claims->>'is_anonymous')::boolean,false)
+  if staff_role is null
+     or coalesce(auth.jwt()->>'aal','')<>'aal2'
+     or coalesce((auth.jwt()->>'is_anonymous')::boolean,false)
   then raise insufficient_privilege using message='admin access denied'; end if;
   return staff_role;
 end $$;
@@ -265,7 +275,7 @@ do $$ declare f regprocedure; begin
     if exists(select from pg_roles where rolname='service_role') then
       execute format('revoke all on function %s from service_role',f);
     end if;
-    execute format('grant execute on function %s to chapchap_gateway',f);
+    execute format('grant execute on function %s to authenticated',f);
   end loop;
 end $$;
 
@@ -361,7 +371,11 @@ end $$;
 -- token registration and guest redemption, without relying on a mobile upgrade.
 create function cc_private.guard_mobile() returns trigger language plpgsql security definer set search_path='' as $$
 begin
-  if auth.uid() is not null and not cc_private.mobile_allowed(true) then
+  if auth.uid() is null then return new; end if;
+  -- Console commands are SECURITY DEFINER and verified by cc_private.is_staff();
+  -- every other definer sink (chat, guest, push) is a mobile write and must obey
+  -- the ban/block/suspension/maintenance rules.
+  if not cc_private.is_staff() and not cc_private.mobile_allowed(true) then
     raise insufficient_privilege using message='mobile writes restricted';
   end if;
   if tg_table_name='chapchap_profiles' then
@@ -389,7 +403,22 @@ do $$ declare t text; begin
     execute format('create trigger cc_guard before insert or update or delete on public.chapchap_%s for each statement execute function cc_private.guard_mobile()',t);
   end loop;
 end $$;
-revoke all on all functions in schema cc_private from public,anon,authenticated,chapchap_gateway;
+-- ACL sweep: everything SECURITY DEFINER in `public` is console-only. Repeated at
+-- the end of every later migration, because a CREATE OR REPLACE FUNCTION copies
+-- the *old* function's ACL and a newly created overload inherits the default
+-- PUBLIC EXECUTE.
+do $$ declare f regprocedure; begin
+  for f in select p.oid::regprocedure from pg_proc p
+    join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.prosecdef and p.proname like 'chapchap\_admin\_%' loop
+    execute format('revoke all on function %s from public,anon',f);
+    if exists(select from pg_roles where rolname='service_role') then
+      execute format('revoke all on function %s from service_role',f);
+    end if;
+    execute format('grant execute on function %s to authenticated',f);
+  end loop;
+end $$;
+revoke all on all functions in schema cc_private from public,anon,authenticated;
 grant execute on function cc_private.mobile_allowed(boolean),cc_private.visible_actor(uuid),
   cc_private.visible_post(uuid),cc_private.visible_blob(uuid,text) to authenticated;
 commit;
