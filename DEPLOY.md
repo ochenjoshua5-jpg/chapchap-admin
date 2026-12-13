@@ -32,6 +32,21 @@ How the token works (this is the whole security model on the deployed stack):
 Because a role token is a bearer credential, treat it like the old login: store it
 as a *Sensitive* Vercel env var, never in the client bundle (`verify:build` fails
 the release if it is), and rotate it by changing the JWT secret and redeploying.
+
+Mint it with the script (the secret is read from the environment and never
+printed):
+
+```sh
+PROJECT_JWT_SECRET='<legacy JWT secret>' node scripts/mint-gateway-token.mjs
+# → copy the JWT into CHAPCHAP_GATEWAY_KEY (Sensitive), set CC_GATEWAY_REQUIRED=1,
+#   redeploy. GATEWAY_TOKEN_DAYS defaults to 30.
+```
+
+This requires the project's **legacy JWT secret**. Projects issuing only the
+new-style `sb_publishable_…`/`sb_secret_…` keys do not expose one and take no
+`chapchap_gateway` token, so on those the console cannot reach its RPCs at all —
+enable legacy JWT signing (Settings → API → JWT Settings) or use a project that
+has it.
 `REVOKE … FROM PUBLIC` is already done by the migrations for every RPC.
 
 ## 2. Environment
