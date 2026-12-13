@@ -42,6 +42,7 @@ jobs:
         # pgTAP suites are copied from their reviewed homes so db/ stays canonical.
         run: |
           set -euo pipefail
+          mkdir -p supabase/migrations supabase/tests
           for f in db/proposed/0*.sql; do
             cp "$f" "supabase/migrations/$(basename "$f")"
           done
@@ -54,6 +55,16 @@ jobs:
 
       - name: Start Supabase
         run: supabase start
+
+      - name: Ensure pgTAP is installed for the test run
+        # The suites call plan()/throws_ok() unqualified and set search_path to
+        # public,extensions, so pgtap must live in `extensions`. Local images ship
+        # it disabled; enabling it here keeps the migration set untouched.
+        run: |
+          docker exec supabase_db_chapchap-ci psql -U postgres -d postgres \
+            -c "create extension if not exists pgtap with schema extensions;"
+          docker exec supabase_db_chapchap-ci psql -U postgres -d postgres \
+            -c "select pgtap_version();"
 
       - name: Show migration state
         run: |
